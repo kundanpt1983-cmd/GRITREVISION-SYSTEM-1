@@ -118,7 +118,7 @@ export function NotebookLmModal({ open, onClose, onCopied }: NotebookLmModalProp
               {subject === 'inorganic'
                 ? 'Periodic · Bonding · d/f · Coord · p-Block'
                 : subject === 'organic'
-                ? 'IUPAC · Isom · GOC · HC · Halo · Alc · Carb · Amines'
+                ? 'IUPAC · Iso · GOC · HC · Halo · APE · AKC · Amines'
                 : '7 Physical chapters'}
             </span>
           </div>

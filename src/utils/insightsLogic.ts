@@ -127,7 +127,7 @@ export function computeMilestones(params: {
   allQuestions: Question[];
 }): MilestoneBadge[] {
   const { stats, streak, progress, sprints, notes, dailyGoal, allQuestions } = params;
-  const totalQ = allQuestions.length || 750;
+  const totalQ = allQuestions.length || 1088;
   const ntaIds = new Set(allQuestions.filter((q) => q.style === 'nta').map((q) => q.id));
   const svgIds = new Set(allQuestions.filter((q) => Boolean(q.svg)).map((q) => q.id));
 
@@ -218,7 +218,7 @@ export function computeMilestones(params: {
     {
       id: 'full_vault',
       title: 'Full Vault',
-      desc: `Master all ${totalQ} MCQs across Physical & Inorganic chapters.`,
+      desc: `Master all ${totalQ} MCQs across Physical, Inorganic & Organic chapters.`,
       unlocked: stats.masteredCount >= totalQ,
       progressText: `${Math.min(totalQ, stats.masteredCount)}/${totalQ}`,
       tone: 'ok',

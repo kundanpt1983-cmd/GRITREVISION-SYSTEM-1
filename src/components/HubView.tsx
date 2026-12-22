@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowUpRight,
   BarChart3,
+  Beaker,
   BookOpen,
   CalendarClock,
   CalendarDays,
@@ -26,6 +27,7 @@ import {
   Sparkles,
   Swords,
   Target,
+  TestTube2,
   Trash2,
   Trophy,
   Zap,
@@ -37,6 +39,10 @@ import {
   ORGANIC_CHAPTERS,
   PHYSICAL_CHAPTERS,
 } from '../data/questionBank';
+import {
+  getDistinguishingTestQuestions,
+  getNamedReactionQuestions,
+} from '../utils/organicDrills';
 import type {
   ActiveSession,
   AdminConfig,
@@ -108,6 +114,9 @@ interface HubViewProps {
   onOpenVoice?: () => void;
   onOpenFormula?: (ch?: ChapterId) => void;
   onOpenPlanner?: () => void;
+  onStartTestsDrill?: () => void;
+  onStartNamedDrill?: () => void;
+  onOpenReagents?: () => void;
   uiLang?: UiLang;
   isAdmin?: boolean;
 }
@@ -155,6 +164,9 @@ export function HubView({
   onOpenVoice,
   onOpenFormula,
   onOpenPlanner,
+  onStartTestsDrill,
+  onStartNamedDrill,
+  onOpenReagents,
   uiLang = 'en',
   isAdmin = false,
 }: HubViewProps) {
@@ -188,7 +200,8 @@ export function HubView({
   const physicalMarks = subjectMarks('physical');
   const inorganicMarks = subjectMarks('inorganic');
   const organicMarks = subjectMarks('organic');
-  void organicMarks;
+  const testsDrillCount = getDistinguishingTestQuestions(ALL_QUESTIONS).length;
+  const namedDrillCount = getNamedReactionQuestions(ALL_QUESTIONS).length;
   const visibleChapters =
     subjectFilter === 'all'
       ? CHAPTERS
@@ -331,7 +344,7 @@ export function HubView({
               />
             </div>
             <div className="font-mono text-[10px] text-[var(--muted)] tabular-nums">
-              Phy {physicalMarks}/28 · Inorg {inorganicMarks}/20
+              Phy {physicalMarks}/28 · Inorg {inorganicMarks}/20 · Org {organicMarks}/32
             </div>
           </HolographicCard>
         </div>
@@ -806,6 +819,56 @@ export function HubView({
             <div className="text-xs text-[var(--muted)]">Full-syllabus timed sprint</div>
           </button>
         </div>
+
+        {(onStartTestsDrill || onStartNamedDrill || onOpenReagents) && (
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--muted)] mr-1">
+              Organic Drills:
+            </span>
+            {onStartTestsDrill && (
+              <button
+                type="button"
+                onClick={onStartTestsDrill}
+                data-testid="btn-tests-sprint"
+                className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--chem)]/45 bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--chem)] hover:text-[var(--chem)] cursor-pointer"
+              >
+                <TestTube2 className="w-3.5 h-3.5 text-[var(--chem)]" />
+                All Tests Sprint
+                <span className="font-mono text-[10px] text-[var(--muted)] tabular-nums">
+                  {testsDrillCount}
+                </span>
+              </button>
+            )}
+            {onStartNamedDrill && (
+              <button
+                type="button"
+                onClick={onStartNamedDrill}
+                data-testid="btn-named-sprint"
+                className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--sigt)]/45 bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--sigt)] hover:text-[var(--sigt)] cursor-pointer"
+              >
+                <Beaker className="w-3.5 h-3.5 text-[var(--sigt)]" />
+                Named Reactions Sprint
+                <span className="font-mono text-[10px] text-[var(--muted)] tabular-nums">
+                  {namedDrillCount}
+                </span>
+              </button>
+            )}
+            {onOpenReagents && (
+              <button
+                type="button"
+                onClick={onOpenReagents}
+                data-testid="btn-reagent-switchboard"
+                className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)] cursor-pointer"
+              >
+                <FlaskConical className="w-3.5 h-3.5 text-[var(--ok-border)]" />
+                Reagent Switchboard
+                <span className="font-mono text-[10px] text-[var(--muted)] tabular-nums">
+                  16
+                </span>
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Flat Hairline-Divided Chapter List */}
@@ -884,13 +947,7 @@ export function HubView({
               onSelectChapter={onStartChapter}
               onOpenFormula={onOpenFormula}
               onOpenBoxes={onOpenBoxes}
-              initialSubject={
-                subjectFilter === 'inorganic'
-                  ? 'inorganic'
-                  : subjectFilter === 'organic'
-                  ? 'organic'
-                  : 'physical'
-              }
+              initialSubject={subjectFilter === 'all' ? 'physical' : subjectFilter}
               compact
             />
           </div>

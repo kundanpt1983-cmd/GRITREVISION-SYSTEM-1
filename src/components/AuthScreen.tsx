@@ -318,7 +318,7 @@ export function AuthScreen({
               className="anim-fade-up font-serif-editorial text-4xl sm:text-5xl font-medium tracking-tight leading-[1.08] text-[var(--ink)] text-balance"
               style={{ animationDelay: '0.12s' }}
             >
-              Physical &amp; Inorganic Chemistry, rebuilt as a precision lab.
+              Physical, Inorganic &amp; Organic Chemistry, rebuilt as a precision lab.
             </h1>
 
             <div
@@ -667,7 +667,7 @@ export function AuthScreen({
                     {owner.name}
                   </div>
                   <p className="text-xs text-[var(--muted)] truncate">
-                    {owner.role || 'Creator · GRIT Physical Chemistry'}
+                    {owner.role || 'Creator · GRIT Chemistry'}
                   </p>
                 </div>
               </div>

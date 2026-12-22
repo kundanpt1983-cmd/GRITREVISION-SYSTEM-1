@@ -72,14 +72,14 @@ const NODE_LAYOUT: Record<
   dfblock: { x: 642, y: 104, short: 'd & f Block', tier: 'Core' },
   coordination: { x: 804, y: 244, short: 'Coordination', tier: 'Applied' },
   // Organic Chemistry (8 nodes)
-  nm: { x: 92, y: 112, short: 'IUPAC', tier: 'Foundation' },
-  is: { x: 212, y: 296, short: 'Isomerism', tier: 'Foundation' },
-  goc: { x: 320, y: 118, short: 'GOC', tier: 'Foundation' },
-  hc: { x: 452, y: 308, short: 'Hydrocarbons', tier: 'Core' },
-  hh: { x: 544, y: 108, short: 'Haloalkanes', tier: 'Core' },
-  ape: { x: 688, y: 296, short: 'Alcohols', tier: 'Core' },
-  akc: { x: 766, y: 110, short: 'Carbonyls', tier: 'Applied' },
-  am: { x: 862, y: 274, short: 'Amines', tier: 'Applied' },
+  nm: { x: 96, y: 118, short: 'IUPAC', tier: 'Foundation' },
+  is: { x: 96, y: 294, short: 'Isomerism', tier: 'Foundation' },
+  goc: { x: 266, y: 204, short: 'GOC', tier: 'Foundation' },
+  hc: { x: 454, y: 102, short: 'Hydrocarbons', tier: 'Core' },
+  hh: { x: 454, y: 300, short: 'Haloalkanes', tier: 'Core' },
+  ape: { x: 648, y: 102, short: 'Alcohols', tier: 'Applied' },
+  akc: { x: 648, y: 300, short: 'Carbonyls', tier: 'Applied' },
+  am: { x: 842, y: 204, short: 'Amines', tier: 'Applied' },
 };
 
 const PHYSICAL_EDGES: EdgeDef[] = [
@@ -106,17 +106,18 @@ const INORGANIC_EDGES: EdgeDef[] = [
 ];
 
 const ORGANIC_EDGES: EdgeDef[] = [
-  { from: 'nm', to: 'is', label: 'DOU & names', curve: 26, labelT: 0.5, labelDy: 6 },
-  { from: 'nm', to: 'goc', label: 'FG priority', curve: -22, labelT: 0.5, labelDy: -8 },
-  { from: 'is', to: 'goc', label: '3D & resonance', curve: 14, labelT: 0.5, labelDy: 6 },
-  { from: 'goc', to: 'hc', label: 'EAS & stability', curve: -18, labelT: 0.52, labelDy: 8 },
-  { from: 'goc', to: 'hh', label: 'E+/Nu− & solvent', curve: -26, labelT: 0.5, labelDy: -8 },
-  { from: 'is', to: 'hh', label: 'SN1/SN2 stereo', curve: 32, labelT: 0.52, labelDy: 10 },
-  { from: 'hc', to: 'hh', label: 'HX / Markovnikov', curve: -14, labelT: 0.5 },
-  { from: 'hh', to: 'ape', label: 'Hydrolysis & ether', curve: 16, labelT: 0.52 },
-  { from: 'ape', to: 'akc', label: 'PCC / oxidation', curve: -16, labelT: 0.5 },
-  { from: 'akc', to: 'am', label: 'Oxime & reductive', curve: -20, labelT: 0.5, labelDy: -4 },
-  { from: 'goc', to: 'am', label: '231 / 213 basicity', curve: 48, labelT: 0.56, labelDy: 14 },
+  { from: 'nm', to: 'goc', label: 'Priority & FG', curve: -20, labelT: 0.56, labelDy: -18 },
+  { from: 'is', to: 'goc', label: 'Stereo & conf.', curve: 20, labelT: 0.56, labelDy: 26 },
+  { from: 'goc', to: 'hc', label: 'C⁺ & E1/E2', curve: -24, labelT: 0.5, labelDy: -12 },
+  { from: 'goc', to: 'hh', label: 'SN1/SN2 & E2', curve: 24, labelT: 0.5, labelDy: 12 },
+  { from: 'goc', to: 'am', label: 'Basicity & Ar-N₂⁺', curve: 0, labelT: 0.5, labelDy: 0 },
+  { from: 'hc', to: 'hh', label: 'Free rad. & HX', curve: -14, labelT: 0.5, labelDy: 0 },
+  { from: 'hc', to: 'ape', label: 'OMDM, HBO & O₃', curve: -36, labelT: 0.5, labelDy: -12 },
+  { from: 'hh', to: 'ape', label: 'Williamson & OH⁻', curve: -18, labelT: 0.68, labelDy: -10 },
+  { from: 'hh', to: 'akc', label: 'RMgX & CN⁻', curve: 36, labelT: 0.5, labelDy: 12 },
+  { from: 'ape', to: 'akc', label: 'PCC / KMnO₄ ox.', curve: 14, labelT: 0.5, labelDy: 0 },
+  { from: 'akc', to: 'am', label: 'HBD & Gabriel', curve: 24, labelT: 0.52, labelDy: 14 },
+  { from: 'ape', to: 'am', label: 'Ar-OH vs Ar-NH₂', curve: -24, labelT: 0.52, labelDy: -14 },
 ];
 
 function computeEdgeGeometry(
@@ -159,8 +160,7 @@ function computeEdgeGeometry(
 }
 
 /**
- * Interactive vector SVG Chemistry Concept Map for Physical (7), Inorganic (5),
- * and Organic (8) chapters.
+ * Interactive vector SVG Chemistry Concept Map for Physical (7), Inorganic (5), and Organic (8) chapters.
  * Theme-locked via CSS custom properties, renders instantaneously with zero canvas/DPR
  * fragility, supports mouse/touch/keyboard navigation, highlights prerequisite &
  * downstream links, and includes a chapter inspector below the graph.
@@ -194,6 +194,8 @@ export function ChapterKnowledgeMap({
       ? ORGANIC_EDGES
       : PHYSICAL_EDGES;
   const defaultFocusId: ChapterId = defaultFocusFor(subject);
+  const subjectLabel =
+    subject === 'inorganic' ? 'Inorganic' : subject === 'organic' ? 'Organic' : 'Physical';
 
   const switchSubject = (next: SubjectId) => {
     setSubject(next);
@@ -288,12 +290,7 @@ export function ChapterKnowledgeMap({
           <Network className="w-4 h-4 text-[var(--chem)] shrink-0 mt-0.5 sm:mt-0" />
           <div className="min-w-0 flex flex-col sm:flex-row sm:items-center sm:gap-2">
             <span className="text-xs font-semibold text-[var(--ink)] leading-snug">
-              {subject === 'inorganic'
-                ? 'Inorganic'
-                : subject === 'organic'
-                ? 'Organic'
-                : 'Physical'}{' '}
-              Chemistry Concept Map
+              {subjectLabel} Chemistry Concept Map
             </span>
             <span className="font-mono text-[10px] font-medium text-[var(--muted)] tabular-nums leading-snug">
               {activeChapters.length} chapters · {activeEdges.length} links
@@ -374,7 +371,7 @@ export function ChapterKnowledgeMap({
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
           className="block w-full h-auto min-w-[540px] sm:min-w-0 select-none"
           role="img"
-          aria-label={`Interactive syllabus concept map linking all ${activeChapters.length} ${subject === 'inorganic' ? 'Inorganic' : 'Physical'} Chemistry chapters`}
+          aria-label={`Interactive syllabus concept map linking all ${activeChapters.length} ${subjectLabel} Chemistry chapters`}
         >
           <defs>
             <pattern id="grit-map-dots" width="28" height="28" patternUnits="userSpaceOnUse">

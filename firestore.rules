@@ -60,9 +60,9 @@ service cloud.firestore {
       return stats is map
         && stats.keys().hasAll(['masteredCount', 'weakCount', 'dueCount', 'totalSprints', 'safeMarks'])
         && stats.keys().hasOnly(['masteredCount', 'weakCount', 'dueCount', 'totalSprints', 'safeMarks'])
-        && stats.masteredCount is int && stats.masteredCount >= 0 && stats.masteredCount <= 2000
-        && stats.weakCount is int && stats.weakCount >= 0 && stats.weakCount <= 2000
-        && stats.dueCount is int && stats.dueCount >= 0 && stats.dueCount <= 2000
+        && stats.masteredCount is int && stats.masteredCount >= 0 && stats.masteredCount <= 1500
+        && stats.weakCount is int && stats.weakCount >= 0 && stats.weakCount <= 1500
+        && stats.dueCount is int && stats.dueCount >= 0 && stats.dueCount <= 1500
         && stats.totalSprints is int && stats.totalSprints >= 0 && stats.totalSprints <= 100000
         && stats.safeMarks is int && stats.safeMarks >= 0 && stats.safeMarks <= 80;
     }
@@ -130,7 +130,7 @@ service cloud.firestore {
         && data.keys().hasAll(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'active', 'note', 'updatedBy', 'updatedAt'])
         && data.keys().hasOnly(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'active', 'note', 'updatedBy', 'updatedAt'])
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
-        && data.chapterIds is list && data.chapterIds.size() >= 1 && data.chapterIds.size() <= 12
+        && data.chapterIds is list && data.chapterIds.size() >= 1 && data.chapterIds.size() <= 20
         && data.questionCount is int && data.questionCount >= 5 && data.questionCount <= 60
         && data.timeLimitMin is int && data.timeLimitMin >= 3 && data.timeLimitMin <= 180
         && data.styleFilter in ['all', 'rapid', 'nta', 'numeric']
@@ -180,9 +180,9 @@ service cloud.firestore {
     }
 
     function isValidProgressMaps(mastered, weak, history) {
-      return mastered is map && mastered.size() <= 2000
-        && weak is map && weak.size() <= 2000
-        && history is map && history.size() <= 30;
+      return mastered is map && mastered.size() <= 1500
+        && weak is map && weak.size() <= 1500
+        && history is map && history.size() <= 24;
     }
 
     function isValidStudentProgress(data, userId) {
@@ -203,13 +203,13 @@ service cloud.firestore {
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
         && data.modeId is string && data.modeId.size() >= 1 && data.modeId.size() <= 64
         && data.blind is bool
-        && data.total is int && data.total >= 1 && data.total <= 1200
-        && data.right is int && data.right >= 0 && data.right <= 1200
-        && data.wrong is int && data.wrong >= 0 && data.wrong <= 1200
-        && data.skipped is int && data.skipped >= 0 && data.skipped <= 1200
-        && data.slowCount is int && data.slowCount >= 0 && data.slowCount <= 1200
-        && data.jeeScore is int && data.jeeScore >= -1200 && data.jeeScore <= 4800
-        && data.maxScore is int && data.maxScore >= 4 && data.maxScore <= 4800
+        && data.total is int && data.total >= 1 && data.total <= 800
+        && data.right is int && data.right >= 0 && data.right <= 800
+        && data.wrong is int && data.wrong >= 0 && data.wrong <= 800
+        && data.skipped is int && data.skipped >= 0 && data.skipped <= 800
+        && data.slowCount is int && data.slowCount >= 0 && data.slowCount <= 800
+        && data.jeeScore is int && data.jeeScore >= -800 && data.jeeScore <= 3200
+        && data.maxScore is int && data.maxScore >= 4 && data.maxScore <= 3200
         && data.accuracy is int && data.accuracy >= 0 && data.accuracy <= 100
         && data.avgPaceSec is int && data.avgPaceSec >= 0 && data.avgPaceSec <= 3600
         && data.completedAt is timestamp;
@@ -222,8 +222,8 @@ service cloud.firestore {
         && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
         && data.label is string && data.label.size() >= 1 && data.label.size() <= 100
         && data.reason in ['manual', 'auto_sprint', 'pre_restore', 'pre_reset', 'import']
-        && data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 2000
-        && data.weakCount is int && data.weakCount >= 0 && data.weakCount <= 2000
+        && data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 1500
+        && data.weakCount is int && data.weakCount >= 0 && data.weakCount <= 1500
         && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 80
         && data.snapshot is map
         && data.snapshot.keys().hasAll(['mastered', 'weak', 'history'])
@@ -251,7 +251,7 @@ service cloud.firestore {
         && data.avatar is string && data.avatar.size() <= 500
         && data.targetExam in ['', 'JEE Main', 'JEE Advanced', 'NEET']
         && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 80
-        && data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 2000
+        && data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 1500
         && data.streak is int && data.streak >= 0 && data.streak <= 3650
         && data.weekKey is string && data.weekKey.size() >= 1 && data.weekKey.size() <= 16
         && data.weekSolved is int && data.weekSolved >= 0 && data.weekSolved <= 5000

@@ -164,7 +164,7 @@ export function ShareCardModal({ payload, darkMode, onClose }: ShareCardModalPro
     ctx.fillStyle = muted;
     ctx.font = '500 18px monospace';
     ctx.fillText(payload.footerTag, 108, 594);
-    const rightFoot = 'Physical Chemistry CBT Lab';
+    const rightFoot = 'Chemistry CBT Lab';
     ctx.fillText(rightFoot, W - 108 - ctx.measureText(rightFoot).width, 594);
   }, [payload, theme]);
 

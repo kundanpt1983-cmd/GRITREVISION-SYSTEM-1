@@ -40,11 +40,16 @@ import { PomodoroWidget } from './components/PomodoroWidget';
 import { ProfileView } from './components/ProfileView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { QuizView } from './components/QuizView';
+import { ReagentSwitchboardModal } from './components/ReagentSwitchboardModal';
 import { RedPenView } from './components/RedPenView';
 import { ResultsView } from './components/ResultsView';
 import { ShareCardModal, type ShareCardPayload } from './components/ShareCardModal';
 import { StudentAvatar } from './components/StudentAvatar';
 import { VoiceQuizModal } from './components/VoiceQuizModal';
+import {
+  getDistinguishingTestQuestions,
+  getNamedReactionQuestions,
+} from './utils/organicDrills';
 
 // Code-split heavy labs (Three.js, periodic trends, guided solver) and live duel room
 const LazyLabsView = lazy(() =>
@@ -257,6 +262,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [formulaModalCh, setFormulaModalCh] = useState<ChapterId | null>(null);
+  const [reagentsOpen, setReagentsOpen] = useState(false);
   const [voiceQuizOpen, setVoiceQuizOpen] = useState(false);
   const [plannerOpen, setPlannerOpen] = useState(false);
   const [uiLang, setUiLang] = useState<UiLang>(() => loadUiLang());
@@ -948,6 +954,24 @@ export default function App() {
   const startBoss = () => {
     const list = questionPool.filter((q) => q.style === 'nta' && q.qType !== 'numeric');
     startSession('Boss Drill: NTA Traps', 'boss_nta', shuffleArray(list), true);
+  };
+
+  const startTestsDrill = () => {
+    const list = getDistinguishingTestQuestions(questionPool);
+    if (!list.length) {
+      showToast('No distinguishing test questions found.');
+      return;
+    }
+    startSession('All Distinguishing Tests Sprint', 'organic_tests', shuffleArray(list), true);
+  };
+
+  const startNamedDrill = () => {
+    const list = getNamedReactionQuestions(questionPool);
+    if (!list.length) {
+      showToast('No named reaction questions found.');
+      return;
+    }
+    startSession('Named Reactions Sprint', 'organic_named', shuffleArray(list), true);
   };
 
   const startMix60 = () => {
@@ -2054,6 +2078,18 @@ export default function App() {
                       role="menuitem"
                       onClick={() => {
                         setMenuOpen(false);
+                        setReagentsOpen(true);
+                      }}
+                      className="w-full px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--ink-2)] hover:bg-[var(--sidebar)] flex items-center gap-2.5 cursor-pointer transition"
+                    >
+                      <FlaskConical className="w-3.5 h-3.5 text-[var(--ok-border)]" />
+                      Reagent Switchboard
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
                         setNlmOpen(true);
                       }}
                       className="w-full px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--ink-2)] hover:bg-[var(--sidebar)] flex items-center gap-2.5 cursor-pointer transition"
@@ -2308,13 +2344,16 @@ export default function App() {
             onOpenVoice={() => setVoiceQuizOpen(true)}
             onOpenFormula={(ch) => setFormulaModalCh(ch ?? 'kinetics')}
             onOpenPlanner={() => setPlannerOpen(true)}
+            onStartTestsDrill={startTestsDrill}
+            onStartNamedDrill={startNamedDrill}
+            onOpenReagents={() => setReagentsOpen(true)}
             uiLang={uiLang}
             isAdmin={isAdmin}
             onShareStreak={() =>
               setStreakSharePayload({
                 kind: 'streak',
                 title: 'Study Streak Milestone',
-                subtitle: `${activeDetails.targetExam || 'JEE Physical Chemistry'} · ${studentName}`,
+                subtitle: `${activeDetails.targetExam || 'JEE Chemistry'} · ${studentName}`,
                 studentName,
                 primaryMetric: `${streak.current}d`,
                 primaryLabel: 'ACTIVE STREAK',
@@ -2324,7 +2363,7 @@ export default function App() {
                   { label: 'Mastered', value: `${stats.masteredCount}` },
                   { label: 'Safe Marks', value: `${stats.safeMarks}` },
                 ],
-                footerTag: 'GRIT Physical Chemistry CBT',
+                footerTag: 'GRIT Chemistry CBT',
               })
             }
           />
@@ -2567,6 +2606,9 @@ export default function App() {
         onStartBoss={startBoss}
         onStartAdaptive={startAdaptiveSprint}
         onStartStructured={startStructuredDrill}
+        onOpenReagents={() => setReagentsOpen(true)}
+        onStartTestsDrill={startTestsDrill}
+        onStartNamedDrill={startNamedDrill}
         onOpenVoice={() => setVoiceQuizOpen(true)}
         onOpenFormula={(ch) => setFormulaModalCh(ch ?? 'kinetics')}
         onOpenPlanner={() => setPlannerOpen(true)}
@@ -2586,6 +2628,21 @@ export default function App() {
         uiLang={uiLang}
         onClose={() => setFormulaModalCh(null)}
         onSprintChapter={startChapter}
+      />
+
+      <ReagentSwitchboardModal
+        open={reagentsOpen}
+        onClose={() => setReagentsOpen(false)}
+        allQuestions={questionPool}
+        uiLang={uiLang}
+        onPracticeReagent={(reagent, matching) => {
+          setReagentsOpen(false);
+          if (!matching.length) {
+            showToast(`No matching MCQs found for ${reagent.formula}.`);
+            return;
+          }
+          startSession(`${reagent.formula} Reagent Drill`, 'reagent_drill', shuffleArray(matching), false);
+        }}
       />
 
       <VoiceQuizModal

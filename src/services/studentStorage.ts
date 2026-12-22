@@ -94,7 +94,7 @@ export const DEFAULT_ADMIN_CONFIG: AdminConfig = {
 
 export const DEFAULT_OWNER_PROFILE: OwnerProfile = {
   name: 'Kundan',
-  role: 'Creator & Educator · GRIT Physical Chemistry',
+  role: 'Creator & Educator · GRIT Chemistry',
   photo: '',
   location: 'India',
   email: 'kundanpt1983@gmail.com',
@@ -103,7 +103,7 @@ export const DEFAULT_OWNER_PROFILE: OwnerProfile = {
   storyOrigin:
     'During final revision weeks, most students spend hours re-reading passive notes or hunting through scattered PDFs without testing real exam recall. GRIT started with a single goal: bring every high-yield concept, formula trap, and graph into one focused workspace that grades like the real exam.',
   storyMethod:
-    'Each of the 12 chapters (7 Physical + 5 Inorganic) follows a strict mind-map deck mapped to lecture timestamps — combining rapid recall checks with multi-statement NTA-style traps, 37 custom graphs, first-principles solutions, and a 2-streak Weak Bank so mistakes do not repeat on exam day.',
+    'Each of the 20 chapters (7 Physical + 5 Inorganic + 8 Organic) follows a strict mind-map deck mapped to lecture timestamps — combining rapid recall checks with multi-statement NTA-style traps, 45 custom diagrams, first-principles solutions, and a 2-streak Weak Bank so mistakes do not repeat on exam day.',
   storyBuild:
     'To help every student revise together while keeping their progress private, we upgraded the single-file CBT sheet into a full multi-student web app with Google sign-in, isolated cloud databases, daily streak goals, Red-Pen flashcards, and automatic backup snapshots.',
   contactNote: 'Have a correction, suggestion, or chapter request? Reach out by email anytime.',

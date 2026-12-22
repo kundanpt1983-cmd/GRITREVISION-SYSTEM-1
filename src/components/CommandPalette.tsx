@@ -57,6 +57,9 @@ interface CommandPaletteProps {
   onOpenPlanner?: () => void;
   onStartAdaptive?: () => void;
   onStartStructured?: () => void;
+  onOpenReagents?: () => void;
+  onStartTestsDrill?: () => void;
+  onStartNamedDrill?: () => void;
   onDrillQuestion?: (question: Question) => void;
 }
 
@@ -80,6 +83,9 @@ export function CommandPalette({
   onOpenPlanner,
   onStartAdaptive,
   onStartStructured,
+  onOpenReagents,
+  onStartTestsDrill,
+  onStartNamedDrill,
   onDrillQuestion,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
@@ -105,6 +111,9 @@ export function CommandPalette({
       ...(onOpenVoice ? [{ id: 'act-voice', group: 'Quick Practice', label: 'Voice Rapid-Fire Quiz', hint: 'Hands-free oral recall', icon: Mic, run: onOpenVoice }] : []),
       ...(onOpenFormula ? [{ id: 'act-formulas', group: 'Quick Practice', label: 'Formula Cheat Sheets', hint: 'Units, signs & Hinglish traps', icon: BookOpen, run: () => onOpenFormula() }] : []),
       ...(onOpenPlanner ? [{ id: 'act-planner', group: 'Quick Practice', label: 'Exam-Week Crunch Planner', hint: 'Daily countdown checklist', icon: CalendarDays, run: onOpenPlanner }] : []),
+      ...(onOpenReagents ? [{ id: 'act-reagents', group: 'Quick Practice', label: 'Reagent Switchboard', hint: '16 Organic reagents + traps', icon: FlaskConical, run: onOpenReagents }] : []),
+      ...(onStartTestsDrill ? [{ id: 'act-tests-sprint', group: 'Quick Practice', label: 'All Distinguishing Tests Sprint', hint: 'Iodoform, Lucas, Hinsberg, Br₂/H₂O', icon: FlaskConical, run: onStartTestsDrill }] : []),
+      ...(onStartNamedDrill ? [{ id: 'act-named-sprint', group: 'Quick Practice', label: 'Named Reactions Sprint', hint: 'Aldol, Cannizzaro, Gabriel, Sandmeyer', icon: Sparkles, run: onStartNamedDrill }] : []),
       { id: 'act-warmup', group: 'Quick Practice', label: 'Daily 5-Question Warmup', hint: 'Synced cross-chapter drill', icon: Sparkles, run: onStartWarmup },
       { id: 'act-boss', group: 'Quick Practice', label: 'Boss: NTA Traps', hint: 'All statement traps across syllabus', icon: Play, run: onStartBoss },
       ...CHAPTERS.map((ch) => ({
@@ -128,6 +137,9 @@ export function CommandPalette({
     onOpenMockBuilder,
     onStartAdaptive,
     onStartStructured,
+    onOpenReagents,
+    onStartTestsDrill,
+    onStartNamedDrill,
     onOpenVoice,
     onOpenFormula,
     onOpenPlanner,

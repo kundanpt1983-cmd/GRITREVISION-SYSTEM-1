@@ -103,7 +103,7 @@ export interface StudentDetails {
   examDate: string; // YYYY-MM-DD
   coaching: string;
   dailyGoal: number; // 5..200
-  targetScore: number; // 4..48
+  targetScore: number; // 4..80
   bio: string;
   batchCode?: string;
 }

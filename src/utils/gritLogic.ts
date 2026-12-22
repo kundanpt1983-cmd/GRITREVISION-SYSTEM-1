@@ -15,7 +15,7 @@ import type {
 
 export const DAY_MS = 86_400_000;
 export const MAX_TOTAL_QUESTIONS = 1500;
-export const MAX_SAFE_MARKS = 48;
+export const MAX_SAFE_MARKS = 80;
 export const MAX_CHAPTER_HISTORY = 20;
 
 export function createEmptyProgress(): StudentProgress {
@@ -174,7 +174,7 @@ export function calculateJeeScore(answers: Record<string, AnswerRecord>): number
 }
 
 /**
- * Calculates aggregate safe marks (4 marks per chapter across 12 chapters = 48 baseline)
+ * Calculates aggregate safe marks (4 marks per chapter across 20 chapters = 80 baseline)
  * and summary counters constrained to Firestore schema bounds.
  */
 export function calculateStats(
