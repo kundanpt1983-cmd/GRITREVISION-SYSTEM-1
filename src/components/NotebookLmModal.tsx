@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, X } from 'lucide-react';
-import { INORGANIC_NOTEBOOKLM_PROMPT, NOTEBOOKLM_PROMPT } from '../data/questionBank';
+import {
+  INORGANIC_NOTEBOOKLM_PROMPT,
+  NOTEBOOKLM_PROMPT,
+  ORGANIC_NOTEBOOKLM_PROMPT,
+} from '../data/questionBank';
 import type { SubjectId } from '../types/grit';
 
 interface NotebookLmModalProps {
@@ -13,7 +17,12 @@ export function NotebookLmModal({ open, onClose, onCopied }: NotebookLmModalProp
   const [subject, setSubject] = useState<SubjectId>('physical');
   const [copied, setCopied] = useState(false);
 
-  const activePrompt = subject === 'inorganic' ? INORGANIC_NOTEBOOKLM_PROMPT : NOTEBOOKLM_PROMPT;
+  const activePrompt =
+    subject === 'inorganic'
+      ? INORGANIC_NOTEBOOKLM_PROMPT
+      : subject === 'organic'
+      ? ORGANIC_NOTEBOOKLM_PROMPT
+      : NOTEBOOKLM_PROMPT;
 
   useEffect(() => {
     if (!open) return;
@@ -83,6 +92,7 @@ export function NotebookLmModal({ open, onClose, onCopied }: NotebookLmModalProp
                 [
                   { id: 'physical', label: 'Physical Prompt' },
                   { id: 'inorganic', label: 'Inorganic Prompt' },
+                  { id: 'organic', label: 'Organic Prompt' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -105,7 +115,11 @@ export function NotebookLmModal({ open, onClose, onCopied }: NotebookLmModalProp
               ))}
             </div>
             <span className="text-[11px] font-mono text-[var(--muted)]">
-              {subject === 'inorganic' ? 'Periodic · Bonding · d/f · Coord · p-Block' : '7 Physical chapters'}
+              {subject === 'inorganic'
+                ? 'Periodic · Bonding · d/f · Coord · p-Block'
+                : subject === 'organic'
+                ? 'IUPAC · Isom · GOC · HC · Halo · Alc · Carb · Amines'
+                : '7 Physical chapters'}
             </span>
           </div>
           <p className="text-xs leading-relaxed text-[var(--muted)]">

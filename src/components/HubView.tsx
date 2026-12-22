@@ -34,6 +34,7 @@ import {
   ALL_QUESTIONS,
   CHAPTERS,
   INORGANIC_CHAPTERS,
+  ORGANIC_CHAPTERS,
   PHYSICAL_CHAPTERS,
 } from '../data/questionBank';
 import type {
@@ -169,7 +170,12 @@ export function HubView({
   const ntaTotal = ALL_QUESTIONS.filter((q) => q.style === 'nta').length;
 
   const subjectMarks = (subj: SubjectId) => {
-    const chList = subj === 'inorganic' ? INORGANIC_CHAPTERS : PHYSICAL_CHAPTERS;
+    const chList =
+      subj === 'inorganic'
+        ? INORGANIC_CHAPTERS
+        : subj === 'organic'
+        ? ORGANIC_CHAPTERS
+        : PHYSICAL_CHAPTERS;
     let total = 0;
     for (const ch of chList) {
       const qs = ALL_QUESTIONS.filter((q) => q.ch === ch.id);
@@ -181,6 +187,8 @@ export function HubView({
   };
   const physicalMarks = subjectMarks('physical');
   const inorganicMarks = subjectMarks('inorganic');
+  const organicMarks = subjectMarks('organic');
+  void organicMarks;
   const visibleChapters =
     subjectFilter === 'all'
       ? CHAPTERS
@@ -822,6 +830,7 @@ export function HubView({
                   { id: 'all', label: `All (${CHAPTERS.length})` },
                   { id: 'physical', label: `Physical (${PHYSICAL_CHAPTERS.length})` },
                   { id: 'inorganic', label: `Inorganic (${INORGANIC_CHAPTERS.length})` },
+                  { id: 'organic', label: `Organic (${ORGANIC_CHAPTERS.length})` },
                 ] as const
               ).map((tab) => (
                 <button
@@ -875,7 +884,13 @@ export function HubView({
               onSelectChapter={onStartChapter}
               onOpenFormula={onOpenFormula}
               onOpenBoxes={onOpenBoxes}
-              initialSubject={subjectFilter === 'inorganic' ? 'inorganic' : 'physical'}
+              initialSubject={
+                subjectFilter === 'inorganic'
+                  ? 'inorganic'
+                  : subjectFilter === 'organic'
+                  ? 'organic'
+                  : 'physical'
+              }
               compact
             />
           </div>

@@ -11,6 +11,7 @@ import {
 import {
   ALL_QUESTIONS,
   INORGANIC_CHAPTERS,
+  ORGANIC_CHAPTERS,
   PHYSICAL_CHAPTERS,
 } from '../data/questionBank';
 import type { ChapterId, StudentProgress, SubjectId } from '../types/grit';
@@ -70,6 +71,15 @@ const NODE_LAYOUT: Record<
   pblock: { x: 420, y: 300, short: 'p-Block', tier: 'Core' },
   dfblock: { x: 642, y: 104, short: 'd & f Block', tier: 'Core' },
   coordination: { x: 804, y: 244, short: 'Coordination', tier: 'Applied' },
+  // Organic Chemistry (8 nodes)
+  nm: { x: 92, y: 112, short: 'IUPAC', tier: 'Foundation' },
+  is: { x: 212, y: 296, short: 'Isomerism', tier: 'Foundation' },
+  goc: { x: 320, y: 118, short: 'GOC', tier: 'Foundation' },
+  hc: { x: 452, y: 308, short: 'Hydrocarbons', tier: 'Core' },
+  hh: { x: 544, y: 108, short: 'Haloalkanes', tier: 'Core' },
+  ape: { x: 688, y: 296, short: 'Alcohols', tier: 'Core' },
+  akc: { x: 766, y: 110, short: 'Carbonyls', tier: 'Applied' },
+  am: { x: 862, y: 274, short: 'Amines', tier: 'Applied' },
 };
 
 const PHYSICAL_EDGES: EdgeDef[] = [
@@ -93,6 +103,20 @@ const INORGANIC_EDGES: EdgeDef[] = [
   { from: 'bonding', to: 'coordination', label: 'VBT & back-bond', curve: 32, labelT: 0.52, labelDy: 18 },
   { from: 'pblock', to: 'dfblock', label: 'Oxoacids & redox', curve: 18, labelT: 0.5, labelDy: 8 },
   { from: 'dfblock', to: 'coordination', label: 'dⁿ, CFT & color', curve: -24, labelT: 0.5, labelDy: -8 },
+];
+
+const ORGANIC_EDGES: EdgeDef[] = [
+  { from: 'nm', to: 'is', label: 'DOU & names', curve: 26, labelT: 0.5, labelDy: 6 },
+  { from: 'nm', to: 'goc', label: 'FG priority', curve: -22, labelT: 0.5, labelDy: -8 },
+  { from: 'is', to: 'goc', label: '3D & resonance', curve: 14, labelT: 0.5, labelDy: 6 },
+  { from: 'goc', to: 'hc', label: 'EAS & stability', curve: -18, labelT: 0.52, labelDy: 8 },
+  { from: 'goc', to: 'hh', label: 'E+/Nu− & solvent', curve: -26, labelT: 0.5, labelDy: -8 },
+  { from: 'is', to: 'hh', label: 'SN1/SN2 stereo', curve: 32, labelT: 0.52, labelDy: 10 },
+  { from: 'hc', to: 'hh', label: 'HX / Markovnikov', curve: -14, labelT: 0.5 },
+  { from: 'hh', to: 'ape', label: 'Hydrolysis & ether', curve: 16, labelT: 0.52 },
+  { from: 'ape', to: 'akc', label: 'PCC / oxidation', curve: -16, labelT: 0.5 },
+  { from: 'akc', to: 'am', label: 'Oxime & reductive', curve: -20, labelT: 0.5, labelDy: -4 },
+  { from: 'goc', to: 'am', label: '231 / 213 basicity', curve: 48, labelT: 0.56, labelDy: 14 },
 ];
 
 function computeEdgeGeometry(
@@ -135,7 +159,8 @@ function computeEdgeGeometry(
 }
 
 /**
- * Interactive vector SVG Chemistry Concept Map for Physical (7) and Inorganic (5) chapters.
+ * Interactive vector SVG Chemistry Concept Map for Physical (7), Inorganic (5),
+ * and Organic (8) chapters.
  * Theme-locked via CSS custom properties, renders instantaneously with zero canvas/DPR
  * fragility, supports mouse/touch/keyboard navigation, highlights prerequisite &
  * downstream links, and includes a chapter inspector below the graph.
@@ -148,20 +173,31 @@ export function ChapterKnowledgeMap({
   initialSubject = 'physical',
   compact = false,
 }: ChapterKnowledgeMapProps) {
+  const defaultFocusFor = (subj: SubjectId): ChapterId =>
+    subj === 'inorganic' ? 'bonding' : subj === 'organic' ? 'goc' : 'thermo';
+
   const [subject, setSubject] = useState<SubjectId>(initialSubject);
-  const [selectedId, setSelectedId] = useState<ChapterId>(
-    initialSubject === 'inorganic' ? 'bonding' : 'thermo'
-  );
+  const [selectedId, setSelectedId] = useState<ChapterId>(defaultFocusFor(initialSubject));
   const [hoveredId, setHoveredId] = useState<ChapterId | null>(null);
   const [tierFilter, setTierFilter] = useState<'all' | 'Foundation' | 'Core' | 'Applied'>('all');
 
-  const activeChapters = subject === 'inorganic' ? INORGANIC_CHAPTERS : PHYSICAL_CHAPTERS;
-  const activeEdges = subject === 'inorganic' ? INORGANIC_EDGES : PHYSICAL_EDGES;
-  const defaultFocusId: ChapterId = subject === 'inorganic' ? 'bonding' : 'thermo';
+  const activeChapters =
+    subject === 'inorganic'
+      ? INORGANIC_CHAPTERS
+      : subject === 'organic'
+      ? ORGANIC_CHAPTERS
+      : PHYSICAL_CHAPTERS;
+  const activeEdges =
+    subject === 'inorganic'
+      ? INORGANIC_EDGES
+      : subject === 'organic'
+      ? ORGANIC_EDGES
+      : PHYSICAL_EDGES;
+  const defaultFocusId: ChapterId = defaultFocusFor(subject);
 
   const switchSubject = (next: SubjectId) => {
     setSubject(next);
-    setSelectedId(next === 'inorganic' ? 'bonding' : 'thermo');
+    setSelectedId(defaultFocusFor(next));
     setHoveredId(null);
     setTierFilter('all');
   };
@@ -252,7 +288,12 @@ export function ChapterKnowledgeMap({
           <Network className="w-4 h-4 text-[var(--chem)] shrink-0 mt-0.5 sm:mt-0" />
           <div className="min-w-0 flex flex-col sm:flex-row sm:items-center sm:gap-2">
             <span className="text-xs font-semibold text-[var(--ink)] leading-snug">
-              {subject === 'inorganic' ? 'Inorganic' : 'Physical'} Chemistry Concept Map
+              {subject === 'inorganic'
+                ? 'Inorganic'
+                : subject === 'organic'
+                ? 'Organic'
+                : 'Physical'}{' '}
+              Chemistry Concept Map
             </span>
             <span className="font-mono text-[10px] font-medium text-[var(--muted)] tabular-nums leading-snug">
               {activeChapters.length} chapters · {activeEdges.length} links
@@ -271,6 +312,7 @@ export function ChapterKnowledgeMap({
               [
                 { id: 'physical', label: `Physical (${PHYSICAL_CHAPTERS.length})` },
                 { id: 'inorganic', label: `Inorganic (${INORGANIC_CHAPTERS.length})` },
+                { id: 'organic', label: `Organic (${ORGANIC_CHAPTERS.length})` },
               ] as const
             ).map((s) => (
               <button

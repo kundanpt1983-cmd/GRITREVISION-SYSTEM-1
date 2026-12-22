@@ -2,7 +2,7 @@
  * Shared TypeScript types for GRIT Revision System
  */
 
-export type SubjectId = 'physical' | 'inorganic';
+export type SubjectId = 'physical' | 'inorganic' | 'organic';
 
 export type ChapterId =
   | 'kinetics'
@@ -16,7 +16,15 @@ export type ChapterId =
   | 'bonding'
   | 'dfblock'
   | 'coordination'
-  | 'pblock';
+  | 'pblock'
+  | 'nm'
+  | 'is'
+  | 'goc'
+  | 'hc'
+  | 'hh'
+  | 'ape'
+  | 'akc'
+  | 'am';
 
 export interface ChapterMeta {
   id: ChapterId;
