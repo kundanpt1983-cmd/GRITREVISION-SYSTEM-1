@@ -24,7 +24,7 @@ import type {
   StudentStats,
   StudyStreak,
 } from '../types/grit';
-import { getDisplayRedPen } from '../utils/gritLogic';
+import { getDisplayRedPen, MAX_SAFE_MARKS } from '../utils/gritLogic';
 import {
   computeMilestones,
   computeMistakeBreakdown,
@@ -274,9 +274,9 @@ export function InsightsView({
             <HolographicCard className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-1">
               <div className="text-xs text-[var(--muted)] font-medium">Projected Score</div>
               <div className="font-mono text-2xl font-semibold tabular-nums text-[var(--ok-text)]">
-                {stats.safeMarks} / 28
+                {stats.safeMarks} / {MAX_SAFE_MARKS}
               </div>
-              <div className="text-[11px] text-[var(--muted)]">Goal {studentDetails.targetScore}/28 marks</div>
+              <div className="text-[11px] text-[var(--muted)]">Goal {studentDetails.targetScore}/{MAX_SAFE_MARKS} marks</div>
             </HolographicCard>
           </div>
 
@@ -805,7 +805,7 @@ export function InsightsView({
                             {entry.nickname} {isMe && <span className="text-[11px] font-mono text-[var(--sigt)]">(You)</span>}
                           </div>
                           <div className="text-[11px] text-[var(--muted)] truncate">
-                            {entry.targetExam || 'Physical Chemistry'} · {entry.safeMarks}/28 marks
+                            {entry.targetExam || 'Chemistry'} · {entry.safeMarks}/{MAX_SAFE_MARKS} marks
                           </div>
                         </div>
                       </div>

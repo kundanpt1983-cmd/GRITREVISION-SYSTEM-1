@@ -2,6 +2,8 @@
  * Shared TypeScript types for GRIT Revision System
  */
 
+export type SubjectId = 'physical' | 'inorganic';
+
 export type ChapterId =
   | 'kinetics'
   | 'mole'
@@ -9,7 +11,12 @@ export type ChapterId =
   | 'thermo'
   | 'eqm'
   | 'solutions'
-  | 'electro';
+  | 'electro'
+  | 'periodic'
+  | 'bonding'
+  | 'dfblock'
+  | 'coordination'
+  | 'pblock';
 
 export interface ChapterMeta {
   id: ChapterId;
@@ -18,6 +25,8 @@ export interface ChapterMeta {
   videoId: string;
   dur: string;
   accent: string;
+  subject?: SubjectId;
+  desc?: string;
 }
 
 export type QuestionStyle = 'rapid' | 'nta';
@@ -28,7 +37,11 @@ export interface Question {
   box: string;
   style: QuestionStyle;
   ntaType: string | null;
-  qType?: 'mcq' | 'numeric';
+  qType?: 'mcq' | 'numeric' | 'assertion' | 'match';
+  assertionText?: string;
+  reasonText?: string;
+  matchLeft?: string[];
+  matchRight?: string[];
   numericAns?: number;
   numericTolerance?: number;
   isCustom?: boolean;
@@ -82,7 +95,7 @@ export interface StudentDetails {
   examDate: string; // YYYY-MM-DD
   coaching: string;
   dailyGoal: number; // 5..200
-  targetScore: number; // 4..28
+  targetScore: number; // 4..48
   bio: string;
   batchCode?: string;
 }
@@ -305,6 +318,34 @@ export interface DuelRoom {
   players: Record<string, DuelPlayer>;
   updatedAtMs?: number;
 }
+
+export type BatchRoomStatus = 'waiting' | 'active' | 'finished';
+
+export interface BatchPlayer {
+  uid: string;
+  name: string;
+  avatar: string;
+  score: number;
+  correct: number;
+  answered: number;
+  picks: Record<string, number>;
+}
+
+export interface BatchRoom {
+  code: string;
+  title: string;
+  status: BatchRoomStatus;
+  hostUid: string;
+  hostName: string;
+  chapterId: ChapterId | 'all';
+  questionIds: string[];
+  currentIdx: number;
+  timePerQSec: number;
+  players: Record<string, BatchPlayer>;
+  updatedAtMs?: number;
+}
+
+export type UiLang = 'en' | 'hi';
 
 export type AppView =
   | 'hub'

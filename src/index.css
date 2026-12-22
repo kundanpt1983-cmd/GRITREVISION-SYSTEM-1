@@ -739,12 +739,28 @@ details > summary::-webkit-details-marker {
   cursor: pointer;
 }
 
+.map-edge-flow {
+  stroke-dasharray: 6 7;
+  animation: mapEdgeFlow 1.8s linear infinite;
+}
+
+@keyframes mapEdgeFlow {
+  from {
+    stroke-dashoffset: 26;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .holo-card,
   .magnetic-btn,
-  .scroll-progress-bar {
+  .scroll-progress-bar,
+  .map-edge-flow {
     transform: none !important;
     transition: none !important;
+    animation: none !important;
   }
   .holo-sheen {
     display: none !important;

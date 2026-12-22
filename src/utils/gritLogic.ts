@@ -14,9 +14,9 @@ import type {
 } from '../types/grit';
 
 export const DAY_MS = 86_400_000;
-export const MAX_TOTAL_QUESTIONS = 1000;
-export const MAX_SAFE_MARKS = 28;
-export const MAX_CHAPTER_HISTORY = 10;
+export const MAX_TOTAL_QUESTIONS = 1500;
+export const MAX_SAFE_MARKS = 48;
+export const MAX_CHAPTER_HISTORY = 20;
 
 export function createEmptyProgress(): StudentProgress {
   return {
@@ -102,10 +102,10 @@ export function normalizeProgress(
       if (count >= MAX_CHAPTER_HISTORY || !validChapterIds.has(chId)) continue;
       if (val && typeof val === 'object') {
         const entry = val as Record<string, unknown>;
-        const total = typeof entry.total === 'number' && Number.isFinite(entry.total) ? Math.min(450, Math.max(1, Math.round(entry.total))) : 1;
+        const total = typeof entry.total === 'number' && Number.isFinite(entry.total) ? Math.min(800, Math.max(1, Math.round(entry.total))) : 1;
         const right = typeof entry.right === 'number' && Number.isFinite(entry.right) ? Math.min(total, Math.max(0, Math.round(entry.right))) : 0;
         const acc = typeof entry.acc === 'number' && Number.isFinite(entry.acc) ? Math.min(100, Math.max(0, Math.round(entry.acc))) : Math.round((right / total) * 100);
-        const jee = typeof entry.jee === 'number' && Number.isFinite(entry.jee) ? Math.min(1800, Math.max(-450, Math.round(entry.jee))) : right * 4 - (total - right);
+        const jee = typeof entry.jee === 'number' && Number.isFinite(entry.jee) ? Math.min(3200, Math.max(-800, Math.round(entry.jee))) : right * 4 - (total - right);
         const ts = typeof entry.ts === 'number' && Number.isFinite(entry.ts) ? Math.max(0, Math.round(entry.ts)) : nowMs;
         out.history[chId] = { acc, right, total, jee, ts };
         count++;
@@ -174,7 +174,7 @@ export function calculateJeeScore(answers: Record<string, AnswerRecord>): number
 }
 
 /**
- * Calculates aggregate safe marks (4 marks per chapter across 7 chapters = 28 baseline)
+ * Calculates aggregate safe marks (4 marks per chapter across 12 chapters = 48 baseline)
  * and summary counters constrained to Firestore schema bounds.
  */
 export function calculateStats(

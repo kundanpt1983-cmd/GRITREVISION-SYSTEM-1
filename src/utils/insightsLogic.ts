@@ -127,7 +127,7 @@ export function computeMilestones(params: {
   allQuestions: Question[];
 }): MilestoneBadge[] {
   const { stats, streak, progress, sprints, notes, dailyGoal, allQuestions } = params;
-  const totalQ = allQuestions.length || 450;
+  const totalQ = allQuestions.length || 750;
   const ntaIds = new Set(allQuestions.filter((q) => q.style === 'nta').map((q) => q.id));
   const svgIds = new Set(allQuestions.filter((q) => Boolean(q.svg)).map((q) => q.id));
 
@@ -202,7 +202,7 @@ export function computeMilestones(params: {
     {
       id: 'century',
       title: 'Century Club',
-      desc: 'Master 100 Physical Chemistry MCQs.',
+      desc: 'Master 100 Chemistry MCQs.',
       unlocked: stats.masteredCount >= 100,
       progressText: `${Math.min(100, stats.masteredCount)}/100`,
       tone: 'ok',
@@ -210,15 +210,15 @@ export function computeMilestones(params: {
     {
       id: 'halfway',
       title: 'Halfway Vault',
-      desc: 'Master 225 out of 450 MCQs.',
-      unlocked: stats.masteredCount >= 225,
-      progressText: `${Math.min(225, stats.masteredCount)}/225`,
+      desc: `Master ${Math.ceil(totalQ / 2)} out of ${totalQ} MCQs.`,
+      unlocked: stats.masteredCount >= Math.ceil(totalQ / 2),
+      progressText: `${Math.min(Math.ceil(totalQ / 2), stats.masteredCount)}/${Math.ceil(totalQ / 2)}`,
       tone: 'ok',
     },
     {
       id: 'full_vault',
       title: 'Full Vault',
-      desc: 'Master all 450 MCQs across 7 chapters.',
+      desc: `Master all ${totalQ} MCQs across Physical & Inorganic chapters.`,
       unlocked: stats.masteredCount >= totalQ,
       progressText: `${Math.min(totalQ, stats.masteredCount)}/${totalQ}`,
       tone: 'ok',

@@ -125,7 +125,7 @@ export function LandingMiniQuiz({ onStartFull }: { onStartFull: () => void }) {
             onClick={onStartFull}
             className="btn-tactile inline-flex items-center gap-1 text-xs font-semibold text-[var(--sigt)] hover:underline cursor-pointer"
           >
-            <span>Open all 450 MCQs</span>
+            <span>Open all {ALL_QUESTIONS.length} MCQs</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

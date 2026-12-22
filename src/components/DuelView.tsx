@@ -19,6 +19,7 @@ import {
 } from '../services/duelService';
 import type { ChapterId, DuelRoom, Question } from '../types/grit';
 import { normalizeRoomCode } from '../utils/labLogic';
+import { BatchRoomPanel } from './BatchRoomPanel';
 import { ChemText } from './ChemText';
 import { StudentAvatar } from './StudentAvatar';
 import { SvgGraph } from './SvgGraph';
@@ -54,6 +55,7 @@ export function DuelView({
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [roomMode, setRoomMode] = useState<'duel' | 'batch'>('duel');
   const [copied, setCopied] = useState(false);
 
   const [qIdx, setQIdx] = useState(0);
@@ -201,19 +203,55 @@ export function DuelView({
   if (!room) {
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-5 py-8 space-y-6 anim-view-enter">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-xs font-mono text-[var(--sigt)] font-semibold">
-            <Swords className="w-3.5 h-3.5" />
-            Live 1v1 Friend Duel
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-mono text-[var(--sigt)] font-semibold">
+              {roomMode === 'duel' ? <Swords className="w-3.5 h-3.5" /> : <Users className="w-3.5 h-3.5" />}
+              {roomMode === 'duel' ? 'Live 1v1 Friend Duel' : 'Live Batch Quiz Room'}
+            </div>
+            <h1 className="font-serif-editorial text-3xl sm:text-4xl font-medium tracking-tight text-[var(--ink)]">
+              {roomMode === 'duel' ? 'Challenge a friend in real time.' : 'Host a live quiz for your whole batch.'}
+            </h1>
+            <p className="text-sm text-[var(--muted)]">
+              {roomMode === 'duel'
+                ? 'Share a 6-character code, race the same MCQs with +4/−1 scoring, and sync live.'
+                : 'Up to 50 students join with one code while you flip questions live with a real-time leaderboard.'}
+            </p>
           </div>
-          <h1 className="font-serif-editorial text-3xl sm:text-4xl font-medium tracking-tight text-[var(--ink)]">
-            Challenge a friend in real time.
-          </h1>
-          <p className="text-sm text-[var(--muted)]">
-            Share a 6-character code, race the same Physical Chemistry MCQs with +4/−1 scoring, and sync scores live via Firestore.
-          </p>
+          <div className="inline-flex p-1 rounded-xl border border-[var(--line)] bg-[var(--surface)] shrink-0">
+            <button
+              type="button"
+              onClick={() => setRoomMode('duel')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                roomMode === 'duel' ? 'bg-[var(--ink)] text-[var(--paper)]' : 'text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              1v1 Duel
+            </button>
+            <button
+              type="button"
+              onClick={() => setRoomMode('batch')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                roomMode === 'batch' ? 'bg-[var(--ink)] text-[var(--paper)]' : 'text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              Batch Room
+            </button>
+          </div>
         </div>
 
+        {roomMode === 'batch' ? (
+          <BatchRoomPanel
+            isSignedIn={isSignedIn}
+            uid={uid}
+            displayName={displayName}
+            avatar={avatar}
+            questions={questions}
+            onPromptSignIn={onPromptSignIn}
+            onPlayCue={onPlayCue}
+          />
+        ) : (
+        <>
         {!isSignedIn && (
           <div className="rounded-xl border border-[var(--sigt)]/40 bg-[var(--selected)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs sm:text-sm text-[var(--ink)]">
@@ -250,7 +288,7 @@ export function DuelView({
                   onChange={(e) => setChapterId(e.target.value as ChapterId | 'all')}
                   className="w-full px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
                 >
-                  <option value="all">Mixed All 7 Chapters</option>
+                  <option value="all">Mixed All {CHAPTERS.length} Chapters</option>
                   {CHAPTERS.map((ch) => (
                     <option key={ch.id} value={ch.id}>
                       {ch.name}
@@ -329,6 +367,8 @@ export function DuelView({
             </button>
           </div>
         </div>
+        </>
+        )}
       </div>
     );
   }

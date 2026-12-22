@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  PanelLeft,
   Search,
   ShieldCheck,
   SlidersHorizontal,
@@ -28,6 +29,8 @@ import { AuthScreen } from './components/AuthScreen';
 import { BackupsView } from './components/BackupsView';
 import { BoxModal } from './components/BoxModal';
 import { CommandPalette } from './components/CommandPalette';
+import { CrunchPlannerModal } from './components/CrunchPlannerModal';
+import { FormulaSheetModal } from './components/FormulaSheetModal';
 import { HubView } from './components/HubView';
 import { InsightsView } from './components/InsightsView';
 import { MockBuilderModal } from './components/MockBuilderModal';
@@ -41,6 +44,7 @@ import { RedPenView } from './components/RedPenView';
 import { ResultsView } from './components/ResultsView';
 import { ShareCardModal, type ShareCardPayload } from './components/ShareCardModal';
 import { StudentAvatar } from './components/StudentAvatar';
+import { VoiceQuizModal } from './components/VoiceQuizModal';
 
 // Code-split heavy labs (Three.js, periodic trends, guided solver) and live duel room
 const LazyLabsView = lazy(() =>
@@ -51,6 +55,7 @@ const LazyDuelView = lazy(() =>
 );
 import { NUMERIC_QUESTIONS } from './data/numericQuestions';
 import { ALL_QUESTIONS, CH_MAP, CHAPTERS } from './data/questionBank';
+import { STRUCTURED_QUESTIONS } from './data/structuredQuestions';
 import { auth, googleProvider } from './lib/firebase';
 import {
   bootstrapStudentAccount,
@@ -122,6 +127,7 @@ import type {
   StudentProgress,
   StudyStreak,
   SyncState,
+  UiLang,
   WeeklyChallenge,
 } from './types/grit';
 import { playCue } from './utils/audioCue';
@@ -138,7 +144,21 @@ import {
 } from './utils/gritLogic';
 import { getCurrentWeekKey, getDailyWarmupQuestions } from './utils/insightsLogic';
 import { normalizeRoomCode } from './utils/labLogic';
-import { getLocalDateKey, isAdminEmail, recordDailyActivity } from './utils/profileLogic';
+import {
+  getExamCountdownDays,
+  getLocalDateKey,
+  isAdminEmail,
+  recordDailyActivity,
+} from './utils/profileLogic';
+import {
+  computeNextAdaptiveLevel,
+  loadSidebarPref,
+  loadUiLang,
+  pickAdaptiveNextQuestion,
+  saveSidebarPref,
+  saveUiLang,
+  type AdaptiveLevel,
+} from './utils/upgradeLogic';
 
 const VALID_CH_IDS = new Set(CHAPTERS.map((c) => c.id));
 
@@ -236,6 +256,14 @@ export default function App() {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const [formulaModalCh, setFormulaModalCh] = useState<ChapterId | null>(null);
+  const [voiceQuizOpen, setVoiceQuizOpen] = useState(false);
+  const [plannerOpen, setPlannerOpen] = useState(false);
+  const [uiLang, setUiLang] = useState<UiLang>(() => loadUiLang());
+  const [sidebarLayout, setSidebarLayout] = useState<boolean>(() => loadSidebarPref());
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const adaptiveLevelRef = useRef<AdaptiveLevel>('medium');
+  const adaptiveStreakRef = useRef(0);
   const [pomodoroOpen, setPomodoroOpen] = useState<boolean | undefined>(undefined);
   const [toast, setToast] = useState<string | null>(null);
   const [weakClearBurstId, setWeakClearBurstId] = useState(0);
@@ -370,7 +398,12 @@ export default function App() {
   const warmupDoneToday = warmupDoneDate === todayKey;
 
   const questionPool = useMemo(() => {
-    const merged = [...ALL_QUESTIONS, ...NUMERIC_QUESTIONS, ...customQuestions];
+    const merged = [
+      ...ALL_QUESTIONS,
+      ...NUMERIC_QUESTIONS,
+      ...STRUCTURED_QUESTIONS,
+      ...customQuestions,
+    ];
     return merged;
   }, [customQuestions]);
 
@@ -898,6 +931,20 @@ export default function App() {
     startSession('Weak Bank Drill', 'weak', shuffleArray(list));
   };
 
+  const startAdaptiveSprint = () => {
+    adaptiveLevelRef.current = 'medium';
+    adaptiveStreakRef.current = 0;
+    const pool = shuffleArray(questionPool.filter((q) => q.qType !== 'numeric'));
+    const first = pickAdaptiveNextQuestion(pool, new Set(), 'medium');
+    if (!first) return;
+    startSession('Adaptive Difficulty Drill', 'adaptive', [first, ...pool.filter((q) => q.id !== first.id).slice(0, 9)], false);
+    showToast('Adaptive mode active — difficulty adjusts after each answer.');
+  };
+
+  const startStructuredDrill = () => {
+    startSession('Assertion–Reason & Match Mode', 'structured', shuffleArray(STRUCTURED_QUESTIONS), false);
+  };
+
   const startBoss = () => {
     const list = questionPool.filter((q) => q.style === 'nta' && q.qType !== 'numeric');
     startSession('Boss Drill: NTA Traps', 'boss_nta', shuffleArray(list), true);
@@ -1316,6 +1363,32 @@ export default function App() {
         },
       };
       setPendingConfidence(null);
+      if (session.modeId === 'adaptive' && !alreadyAnswered) {
+        adaptiveStreakRef.current = correct ? adaptiveStreakRef.current + 1 : 0;
+        const nextLevel = computeNextAdaptiveLevel(
+          adaptiveLevelRef.current,
+          correct,
+          adaptiveStreakRef.current
+        );
+        if (nextLevel !== adaptiveLevelRef.current) {
+          adaptiveLevelRef.current = nextLevel;
+          showToast(`Adaptive level shifted → ${nextLevel.toUpperCase()}`);
+        }
+        const nextIdx = updatedSession.idx + 1;
+        if (nextIdx < updatedSession.questions.length) {
+          const seen = new Set(updatedSession.questions.slice(0, nextIdx).map((x) => x.id));
+          const candidate = pickAdaptiveNextQuestion(
+            shuffleArray(questionPool.filter((x) => x.qType !== 'numeric')),
+            seen,
+            nextLevel
+          );
+          if (candidate) {
+            const copy = [...updatedSession.questions];
+            copy[nextIdx] = candidate;
+            updatedSession.questions = copy;
+          }
+        }
+      }
       setSession(updatedSession);
 
       if (session.blind || (preferences.autoNext && correct)) {
@@ -1830,7 +1903,7 @@ export default function App() {
           <nav
             ref={navRef}
             aria-label="Primary"
-            className="relative hidden sm:flex items-center gap-6 h-full"
+            className={`relative items-center gap-6 h-full ${sidebarLayout ? 'hidden' : 'hidden sm:flex'}`}
           >
             {navPill.ready && (
               <span
@@ -2001,6 +2074,38 @@ export default function App() {
                       <Search className="w-3.5 h-3.5 text-[var(--muted)]" />
                       Quick Jump
                     </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        const next = uiLang === 'en' ? 'hi' : 'en';
+                        setUiLang(next);
+                        saveUiLang(next);
+                        showToast(next === 'hi' ? 'Hinglish tips enabled.' : 'English mode enabled.');
+                      }}
+                      className="w-full px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--ink-2)] hover:bg-[var(--sidebar)] flex items-center justify-between gap-2 cursor-pointer transition"
+                    >
+                      <span>Language / Tips</span>
+                      <span className="font-mono text-[10px] font-bold text-[var(--sigt)]">
+                        {uiLang === 'hi' ? 'Hinglish' : 'English'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setSidebarLayout((prev) => {
+                          const next = !prev;
+                          saveSidebarPref(next);
+                          return next;
+                        });
+                        setMenuOpen(false);
+                      }}
+                      className="hidden lg:flex w-full px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--ink-2)] hover:bg-[var(--sidebar)] items-center gap-2.5 cursor-pointer transition"
+                    >
+                      <PanelLeft className="w-3.5 h-3.5 text-[var(--muted)]" />
+                      {sidebarLayout ? 'Switch to Top Nav' : 'Use Collapsible Sidebar'}
+                    </button>
                   </div>
 
                   <div className="border-t border-[var(--line)] p-1.5 space-y-0.5">
@@ -2099,7 +2204,57 @@ export default function App() {
         </div>
       </header>
 
-      <div key={view} className="flex-1 anim-view-enter">
+      <div className={`flex-1 flex ${sidebarLayout ? 'lg:flex-row flex-col' : 'flex-col'}`}>
+        {sidebarLayout && (
+          <aside
+            aria-label="Sidebar navigation"
+            className={`hidden lg:flex flex-col border-r border-[var(--line)] bg-[var(--surface)]/70 shrink-0 transition-all duration-200 ${
+              sidebarCollapsed ? 'w-16' : 'w-52'
+            }`}
+          >
+            <div className="p-2 flex justify-end border-b border-[var(--line)]">
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed((c) => !c)}
+                aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--sidebar)] cursor-pointer"
+              >
+                <PanelLeft className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-2 space-y-1">
+              {(
+                [
+                  ['hub', 'Dashboard', LayoutGrid],
+                  ['labs', 'Labs', FlaskConical],
+                  ['duel', 'Duel & Batch', Swords],
+                  ['insights', 'Insights', BarChart3],
+                  ['redpen', 'Red-Pen', BookOpen],
+                ] as const
+              ).map(([target, label, Icon]) => {
+                const active = view === target;
+                return (
+                  <button
+                    key={target}
+                    type="button"
+                    onClick={() => handleNavSelect(target)}
+                    title={label}
+                    className={`w-full px-3 py-2 rounded-lg flex items-center gap-2.5 text-xs font-semibold transition cursor-pointer ${
+                      active
+                        ? 'bg-[var(--selected)] text-[var(--ink)]'
+                        : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--sidebar)]'
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[var(--sigt)]' : ''}`} />
+                    {!sidebarCollapsed && <span className="truncate">{label}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+        )}
+
+      <div key={view} className="flex-1 min-w-0 anim-view-enter">
         {view === 'hub' && (
           <HubView
             progress={progress}
@@ -2148,6 +2303,12 @@ export default function App() {
             onOpenDuel={() => handleNavSelect('duel')}
             onOpenInsights={() => handleNavSelect('insights')}
             onOpenAdmin={() => handleNavSelect('admin')}
+            onStartAdaptive={startAdaptiveSprint}
+            onStartStructured={startStructuredDrill}
+            onOpenVoice={() => setVoiceQuizOpen(true)}
+            onOpenFormula={(ch) => setFormulaModalCh(ch ?? 'kinetics')}
+            onOpenPlanner={() => setPlannerOpen(true)}
+            uiLang={uiLang}
             isAdmin={isAdmin}
             onShareStreak={() =>
               setStreakSharePayload({
@@ -2318,6 +2479,7 @@ export default function App() {
           />
         )}
       </div>
+      </div>
 
       {/* Bottom spacing on mobile for thumb-friendly bottom bar */}
       <div className="h-14 sm:hidden no-print" aria-hidden="true" />
@@ -2397,11 +2559,18 @@ export default function App() {
         darkMode={preferences.darkMode}
         soundEnabled={preferences.soundEnabled}
         isAdmin={isAdmin}
+        questionPool={questionPool}
         onNavigate={handleNavSelect}
         onStartChapter={startChapter}
         onStartWarmup={startDailyWarmup}
         onOpenMockBuilder={() => setMockBuilderOpen(true)}
         onStartBoss={startBoss}
+        onStartAdaptive={startAdaptiveSprint}
+        onStartStructured={startStructuredDrill}
+        onOpenVoice={() => setVoiceQuizOpen(true)}
+        onOpenFormula={(ch) => setFormulaModalCh(ch ?? 'kinetics')}
+        onOpenPlanner={() => setPlannerOpen(true)}
+        onDrillQuestion={(q) => startSession(`Quick Drill: ${q.id}`, 'search_drill', [q], false)}
         onToggleDark={() => persistPreferences((p) => ({ ...p, darkMode: !p.darkMode }))}
         onToggleSound={() => {
           const next = !preferences.soundEnabled;
@@ -2409,6 +2578,40 @@ export default function App() {
           if (next) playCue('tick', true);
         }}
         onOpenTimer={() => setPomodoroOpen(true)}
+      />
+
+      <FormulaSheetModal
+        open={formulaModalCh !== null}
+        initialChapter={formulaModalCh ?? 'kinetics'}
+        uiLang={uiLang}
+        onClose={() => setFormulaModalCh(null)}
+        onSprintChapter={startChapter}
+      />
+
+      <VoiceQuizModal
+        open={voiceQuizOpen}
+        questions={questionPool}
+        uiLang={uiLang}
+        onClose={() => setVoiceQuizOpen(false)}
+        onPlayCue={(kind) => playCue(kind, preferences.soundEnabled)}
+      />
+
+      <CrunchPlannerModal
+        open={plannerOpen}
+        progress={progress}
+        questions={ALL_QUESTIONS}
+        daysLeft={getExamCountdownDays(activeDetails.examDate)}
+        uiLang={uiLang}
+        onClose={() => setPlannerOpen(false)}
+        onLaunchTask={(action, chId) => {
+          if (action === 'weak') startWeak();
+          else if (action === 'due') startDue();
+          else if (action === 'boss') startBoss();
+          else if (action === 'mix60') startMix60();
+          else if (action === 'structured') startStructuredDrill();
+          else if (action === 'formula') setFormulaModalCh(chId ?? 'kinetics');
+          else if (action === 'chapter' && chId) startChapter(chId);
+        }}
       />
 
       <ShareCardModal

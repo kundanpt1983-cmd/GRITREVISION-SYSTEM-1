@@ -546,6 +546,40 @@ export function QuizView({
               <ChemText text={q.q} as="div" />
             </div>
 
+            {q.qType === 'assertion' && q.assertionText && q.reasonText && (
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] divide-y divide-[var(--line)] overflow-hidden">
+                <div className="p-4 flex gap-3 items-start">
+                  <span className="font-mono text-xs font-bold text-[var(--sigt)] shrink-0 mt-0.5">
+                    Assertion (A)
+                  </span>
+                  <ChemText text={q.assertionText} className="text-sm text-[var(--ink)] leading-relaxed" />
+                </div>
+                <div className="p-4 flex gap-3 items-start">
+                  <span className="font-mono text-xs font-bold text-[var(--chem)] shrink-0 mt-0.5">
+                    Reason (R)
+                  </span>
+                  <ChemText text={q.reasonText} className="text-sm text-[var(--ink)] leading-relaxed" />
+                </div>
+              </div>
+            )}
+
+            {q.qType === 'match' && q.matchLeft && q.matchRight && (
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden">
+                <div className="grid grid-cols-2 border-b border-[var(--line)] bg-[var(--sidebar)]/70 px-4 py-2 text-[11px] font-mono uppercase tracking-wider text-[var(--muted)]">
+                  <span>List I</span>
+                  <span>List II</span>
+                </div>
+                <div className="divide-y divide-[var(--line)]">
+                  {q.matchLeft.map((left, idx) => (
+                    <div key={idx} className="grid grid-cols-2 gap-3 px-4 py-2.5 text-sm text-[var(--ink)]">
+                      <ChemText text={left} />
+                      <ChemText text={q.matchRight?.[idx] ?? ''} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {showBurst && (
               <div
                 key={weakClearBurstId}

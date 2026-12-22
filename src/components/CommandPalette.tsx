@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   BarChart3,
   BookOpen,
+  CalendarDays,
   Command,
   FlaskConical,
   LayoutGrid,
+  LineChart,
   Moon,
   Play,
   Search,
@@ -19,9 +22,11 @@ import {
   ShieldCheck,
   Database,
   Info,
+  Mic,
 } from 'lucide-react';
 import { CHAPTERS } from '../data/questionBank';
-import type { AppView, ChapterId } from '../types/grit';
+import type { AppView, ChapterId, Question } from '../types/grit';
+import { unifiedSearch } from '../utils/upgradeLogic';
 
 interface CommandAction {
   id: string;
@@ -38,6 +43,7 @@ interface CommandPaletteProps {
   darkMode: boolean;
   soundEnabled: boolean;
   isAdmin: boolean;
+  questionPool?: Question[];
   onNavigate: (view: AppView) => void;
   onStartChapter: (chapterId: ChapterId) => void;
   onStartWarmup: () => void;
@@ -46,6 +52,12 @@ interface CommandPaletteProps {
   onToggleDark: () => void;
   onToggleSound: () => void;
   onOpenTimer: () => void;
+  onOpenFormula?: (chapterId?: ChapterId) => void;
+  onOpenVoice?: () => void;
+  onOpenPlanner?: () => void;
+  onStartAdaptive?: () => void;
+  onStartStructured?: () => void;
+  onDrillQuestion?: (question: Question) => void;
 }
 
 export function CommandPalette({
@@ -54,6 +66,7 @@ export function CommandPalette({
   darkMode,
   soundEnabled,
   isAdmin,
+  questionPool = [],
   onNavigate,
   onStartChapter,
   onStartWarmup,
@@ -62,6 +75,12 @@ export function CommandPalette({
   onToggleDark,
   onToggleSound,
   onOpenTimer,
+  onOpenFormula,
+  onOpenVoice,
+  onOpenPlanner,
+  onStartAdaptive,
+  onStartStructured,
+  onDrillQuestion,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
@@ -81,6 +100,11 @@ export function CommandPalette({
         ? [{ id: 'nav-admin', group: 'Navigate', label: 'Admin Console', hint: 'Cohort, MCQs, Weekly Challenge', icon: ShieldCheck, run: () => onNavigate('admin') }]
         : []),
       { id: 'act-mock', group: 'Quick Practice', label: 'Build Custom Mock', hint: 'Pick chapters, numericals & timer', icon: SlidersHorizontal, run: onOpenMockBuilder },
+      ...(onStartAdaptive ? [{ id: 'act-adaptive', group: 'Quick Practice', label: 'Adaptive Difficulty Drill', hint: 'Level adjusts mid-test', icon: Activity, run: onStartAdaptive }] : []),
+      ...(onStartStructured ? [{ id: 'act-ar', group: 'Quick Practice', label: 'Assertion–Reason & Match Drill', hint: '14 JEE/NEET structured items', icon: Sparkles, run: onStartStructured }] : []),
+      ...(onOpenVoice ? [{ id: 'act-voice', group: 'Quick Practice', label: 'Voice Rapid-Fire Quiz', hint: 'Hands-free oral recall', icon: Mic, run: onOpenVoice }] : []),
+      ...(onOpenFormula ? [{ id: 'act-formulas', group: 'Quick Practice', label: 'Formula Cheat Sheets', hint: 'Units, signs & Hinglish traps', icon: BookOpen, run: () => onOpenFormula() }] : []),
+      ...(onOpenPlanner ? [{ id: 'act-planner', group: 'Quick Practice', label: 'Exam-Week Crunch Planner', hint: 'Daily countdown checklist', icon: CalendarDays, run: onOpenPlanner }] : []),
       { id: 'act-warmup', group: 'Quick Practice', label: 'Daily 5-Question Warmup', hint: 'Synced cross-chapter drill', icon: Sparkles, run: onStartWarmup },
       { id: 'act-boss', group: 'Quick Practice', label: 'Boss: NTA Traps', hint: 'All statement traps across syllabus', icon: Play, run: onStartBoss },
       ...CHAPTERS.map((ch) => ({
@@ -102,6 +126,11 @@ export function CommandPalette({
     isAdmin,
     onNavigate,
     onOpenMockBuilder,
+    onStartAdaptive,
+    onStartStructured,
+    onOpenVoice,
+    onOpenFormula,
+    onOpenPlanner,
     onStartWarmup,
     onStartBoss,
     onStartChapter,
@@ -113,13 +142,37 @@ export function CommandPalette({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return actions;
-    return actions.filter(
+    const baseHits = actions.filter(
       (a) =>
         a.label.toLowerCase().includes(q) ||
         a.hint.toLowerCase().includes(q) ||
         a.group.toLowerCase().includes(q)
     );
-  }, [actions, query]);
+    const searchHits = unifiedSearch(query, questionPool, 4).map<CommandAction>((h) => ({
+      id: `uni-${h.id}`,
+      group:
+        h.kind === 'formula'
+          ? 'Formula Sheets'
+          : h.kind === 'graph'
+          ? 'Graphs'
+          : 'Matching Questions',
+      label: h.title,
+      hint: h.subtitle,
+      icon: h.kind === 'formula' ? BookOpen : h.kind === 'graph' ? LineChart : Search,
+      run: () => {
+        if (h.kind === 'formula' && onOpenFormula) {
+          onOpenFormula(h.chapterId);
+        } else if (h.questionId && onDrillQuestion) {
+          const found = questionPool.find((x) => x.id === h.questionId);
+          if (found) onDrillQuestion(found);
+          else onStartChapter(h.chapterId);
+        } else {
+          onStartChapter(h.chapterId);
+        }
+      },
+    }));
+    return [...baseHits, ...searchHits];
+  }, [actions, query, questionPool, onOpenFormula, onDrillQuestion, onStartChapter]);
 
   useEffect(() => {
     if (open) {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Flame, LogOut, Target } from 'lucide-react';
 import type { StudentDetails, StudyStreak } from '../types/grit';
+import { MAX_SAFE_MARKS } from '../utils/gritLogic';
 import {
   ATTEMPT_SESSIONS,
   ATTEMPT_YEARS,
@@ -157,7 +158,7 @@ export function ProfileView({
                   Goal
                 </div>
                 <div className="font-mono text-lg font-semibold tabular-nums text-[var(--ink)]">
-                  {details.targetScore}/28
+                  {details.targetScore}/{MAX_SAFE_MARKS}
                 </div>
                 <div className="text-[11px] text-[var(--muted)]">marks target</div>
               </div>
@@ -391,15 +392,18 @@ export function ProfileView({
 
               <label className="space-y-1.5 block">
                 <span className="text-xs font-semibold text-[var(--ink-2)]">
-                  Target Score (4–28 marks)
+                  Target Score (4–{MAX_SAFE_MARKS} marks)
                 </span>
                 <input
                   type="number"
                   min={4}
-                  max={28}
+                  max={MAX_SAFE_MARKS}
                   value={details.targetScore}
                   onChange={(e) =>
-                    setDetails({ ...details, targetScore: Math.min(28, Math.max(4, Number(e.target.value) || 24)) })
+                    setDetails({
+                      ...details,
+                      targetScore: Math.min(MAX_SAFE_MARKS, Math.max(4, Number(e.target.value) || 24)),
+                    })
                   }
                   className="w-full h-10 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] font-mono"
                 />

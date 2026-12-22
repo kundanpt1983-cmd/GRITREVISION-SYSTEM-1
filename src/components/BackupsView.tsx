@@ -16,7 +16,8 @@ import type {
   StudentProgress,
   StudentStats,
 } from '../types/grit';
-import { formatRelativeDate } from '../utils/gritLogic';
+import { ALL_QUESTIONS } from '../data/questionBank';
+import { formatRelativeDate, MAX_SAFE_MARKS } from '../utils/gritLogic';
 import { StudentAvatar } from './StudentAvatar';
 
 interface BackupsViewProps {
@@ -122,7 +123,7 @@ export function BackupsView({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
         <div className="space-y-1">
           <div className="text-xs font-mono text-[var(--muted)] tabular-nums">
-            {stats.masteredCount}/450 mastered · {stats.weakCount} weak · {stats.safeMarks}/28 marks
+            {stats.masteredCount}/{ALL_QUESTIONS.length} mastered · {stats.weakCount} weak · {stats.safeMarks}/{MAX_SAFE_MARKS} marks
           </div>
           <h1 className="font-serif-editorial text-3xl font-medium tracking-tight">
             Cloud Backups & Data Vault
@@ -308,7 +309,7 @@ export function BackupsView({
                     <div className="text-sm font-medium text-[var(--ink)] truncate">{b.label}</div>
                     <div className="text-xs font-mono text-[var(--muted)] tabular-nums">
                       {REASON_LABELS[b.reason] || 'Snapshot'} · {formatRelativeDate(b.createdAtMs)} ·{' '}
-                      {b.masteredCount} mastered · {b.weakCount} weak · {b.safeMarks}/28 marks
+                      {b.masteredCount} mastered · {b.weakCount} weak · {b.safeMarks}/{MAX_SAFE_MARKS} marks
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">

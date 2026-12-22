@@ -60,11 +60,11 @@ service cloud.firestore {
       return stats is map
         && stats.keys().hasAll(['masteredCount', 'weakCount', 'dueCount', 'totalSprints', 'safeMarks'])
         && stats.keys().hasOnly(['masteredCount', 'weakCount', 'dueCount', 'totalSprints', 'safeMarks'])
-        && stats.masteredCount is int && stats.masteredCount >= 0 && stats.masteredCount <= 1000
-        && stats.weakCount is int && stats.weakCount >= 0 && stats.weakCount <= 1000
-        && stats.dueCount is int && stats.dueCount >= 0 && stats.dueCount <= 1000
+        && stats.masteredCount is int && stats.masteredCount >= 0 && stats.masteredCount <= 1500
+        && stats.weakCount is int && stats.weakCount >= 0 && stats.weakCount <= 1500
+        && stats.dueCount is int && stats.dueCount >= 0 && stats.dueCount <= 1500
         && stats.totalSprints is int && stats.totalSprints >= 0 && stats.totalSprints <= 100000
-        && stats.safeMarks is int && stats.safeMarks >= 0 && stats.safeMarks <= 28;
+        && stats.safeMarks is int && stats.safeMarks >= 0 && stats.safeMarks <= 48;
     }
 
     function isValidStudentDetails(details) {
@@ -79,7 +79,7 @@ service cloud.firestore {
         && details.examDate is string && details.examDate.size() <= 16
         && details.coaching is string && details.coaching.size() <= 100
         && details.dailyGoal is int && details.dailyGoal >= 5 && details.dailyGoal <= 200
-        && details.targetScore is int && details.targetScore >= 4 && details.targetScore <= 28
+        && details.targetScore is int && details.targetScore >= 4 && details.targetScore <= 48
         && details.bio is string && details.bio.size() <= 240
         && (!('batchCode' in details) || (details.batchCode is string && details.batchCode.size() <= 24));
     }
@@ -130,7 +130,7 @@ service cloud.firestore {
         && data.keys().hasAll(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'active', 'note', 'updatedBy', 'updatedAt'])
         && data.keys().hasOnly(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'active', 'note', 'updatedBy', 'updatedAt'])
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
-        && data.chapterIds is list && data.chapterIds.size() >= 1 && data.chapterIds.size() <= 7
+        && data.chapterIds is list && data.chapterIds.size() >= 1 && data.chapterIds.size() <= 12
         && data.questionCount is int && data.questionCount >= 5 && data.questionCount <= 60
         && data.timeLimitMin is int && data.timeLimitMin >= 3 && data.timeLimitMin <= 180
         && data.styleFilter in ['all', 'rapid', 'nta', 'numeric']
@@ -145,7 +145,7 @@ service cloud.firestore {
         && data.keys().hasAll(['id', 'ch', 'box', 'style', 'qType', 'q', 'opts', 'ans', 'numericAns', 'numericTolerance', 'exp', 'redPen', 'createdBy', 'updatedAt'])
         && data.keys().hasOnly(['id', 'ch', 'box', 'style', 'qType', 'q', 'opts', 'ans', 'numericAns', 'numericTolerance', 'exp', 'redPen', 'createdBy', 'updatedAt'])
         && data.id is string && data.id == qId && data.id.size() >= 1 && data.id.size() <= 40
-        && data.ch in ['kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro']
+        && data.ch in ['kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro', 'periodic', 'bonding', 'dfblock', 'coordination', 'pblock']
         && data.box is string && data.box.size() >= 1 && data.box.size() <= 100
         && data.style in ['rapid', 'nta']
         && data.qType in ['mcq', 'numeric']
@@ -180,9 +180,9 @@ service cloud.firestore {
     }
 
     function isValidProgressMaps(mastered, weak, history) {
-      return mastered is map && mastered.size() <= 1000
-        && weak is map && weak.size() <= 1000
-        && history is map && history.size() <= 10;
+      return mastered is map && mastered.size() <= 1500
+        && weak is map && weak.size() <= 1500
+        && history is map && history.size() <= 20;
     }
 
     function isValidStudentProgress(data, userId) {
@@ -203,13 +203,13 @@ service cloud.firestore {
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
         && data.modeId is string && data.modeId.size() >= 1 && data.modeId.size() <= 64
         && data.blind is bool
-        && data.total is int && data.total >= 1 && data.total <= 450
-        && data.right is int && data.right >= 0 && data.right <= 450
-        && data.wrong is int && data.wrong >= 0 && data.wrong <= 450
-        && data.skipped is int && data.skipped >= 0 && data.skipped <= 450
-        && data.slowCount is int && data.slowCount >= 0 && data.slowCount <= 450
-        && data.jeeScore is int && data.jeeScore >= -450 && data.jeeScore <= 1800
-        && data.maxScore is int && data.maxScore >= 4 && data.maxScore <= 1800
+        && data.total is int && data.total >= 1 && data.total <= 800
+        && data.right is int && data.right >= 0 && data.right <= 800
+        && data.wrong is int && data.wrong >= 0 && data.wrong <= 800
+        && data.skipped is int && data.skipped >= 0 && data.skipped <= 800
+        && data.slowCount is int && data.slowCount >= 0 && data.slowCount <= 800
+        && data.jeeScore is int && data.jeeScore >= -800 && data.jeeScore <= 3200
+        && data.maxScore is int && data.maxScore >= 4 && data.maxScore <= 3200
         && data.accuracy is int && data.accuracy >= 0 && data.accuracy <= 100
         && data.avgPaceSec is int && data.avgPaceSec >= 0 && data.avgPaceSec <= 3600
         && data.completedAt is timestamp;
@@ -222,9 +222,9 @@ service cloud.firestore {
         && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
         && data.label is string && data.label.size() >= 1 && data.label.size() <= 100
         && data.reason in ['manual', 'auto_sprint', 'pre_restore', 'pre_reset', 'import']
-        && data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 450
-        && data.weakCount is int && data.weakCount >= 0 && data.weakCount <= 450
-        && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 28
+        && data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 1500
+        && data.weakCount is int && data.weakCount >= 0 && data.weakCount <= 1500
+        && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 48
         && data.snapshot is map
         && data.snapshot.keys().hasAll(['mastered', 'weak', 'history'])
         && data.snapshot.keys().hasOnly(['mastered', 'weak', 'history'])
@@ -250,8 +250,8 @@ service cloud.firestore {
         && data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 40
         && data.avatar is string && data.avatar.size() <= 500
         && data.targetExam in ['', 'JEE Main', 'JEE Advanced', 'NEET']
-        && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 28
-        && data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 450
+        && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 48
+        && data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 1500
         && data.streak is int && data.streak >= 0 && data.streak <= 3650
         && data.weekKey is string && data.weekKey.size() >= 1 && data.weekKey.size() <= 16
         && data.weekSolved is int && data.weekSolved >= 0 && data.weekSolved <= 5000
@@ -343,7 +343,7 @@ service cloud.firestore {
         && data.status in ['waiting', 'active', 'finished']
         && data.hostUid is string && isValidId(data.hostUid)
         && (data.guestUid == null || (data.guestUid is string && isValidId(data.guestUid)))
-        && data.chapterId in ['all', 'kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro']
+        && data.chapterId in ['all', 'kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro', 'periodic', 'bonding', 'dfblock', 'coordination', 'pblock']
         && data.questionIds is list && data.questionIds.size() >= 3 && data.questionIds.size() <= 15
         && data.timePerQSec is int && data.timePerQSec >= 10 && data.timePerQSec <= 90
         && (data.startedAtMs == null || data.startedAtMs is number)
@@ -371,6 +371,50 @@ service cloud.firestore {
           request.auth.uid == existing().hostUid
           || request.auth.uid == existing().guestUid
           || (existing().guestUid == null && incoming().guestUid == request.auth.uid)
+        );
+      allow delete: if isAdmin() && isValidId(code);
+    }
+
+    // Live Multi-Student Batch Quiz Rooms (verified students, up to 50 participants)
+    function isValidBatchRoom(data, code) {
+      return data is map
+        && data.keys().hasAll(['code', 'title', 'status', 'hostUid', 'hostName', 'chapterId', 'questionIds', 'currentIdx', 'timePerQSec', 'players', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'title', 'status', 'hostUid', 'hostName', 'chapterId', 'questionIds', 'currentIdx', 'timePerQSec', 'players', 'updatedAt'])
+        && data.code is string && data.code == code && data.code.size() == 6
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 64
+        && data.status in ['waiting', 'active', 'finished']
+        && data.hostUid is string && isValidId(data.hostUid)
+        && data.hostName is string && data.hostName.size() <= 40
+        && data.chapterId in ['all', 'kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro', 'periodic', 'bonding', 'dfblock', 'coordination', 'pblock']
+        && data.questionIds is list && data.questionIds.size() >= 3 && data.questionIds.size() <= 20
+        && data.currentIdx is int && data.currentIdx >= 0 && data.currentIdx < 25
+        && data.timePerQSec is int && data.timePerQSec >= 15 && data.timePerQSec <= 90
+        && data.players is map && data.players.size() >= 1 && data.players.size() <= 50
+        && data.updatedAt is timestamp;
+    }
+
+    match /batch_rooms/{code} {
+      allow get: if isVerified() && isValidId(code);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(code)
+        && isValidBatchRoom(incoming(), code)
+        && incoming().hostUid == request.auth.uid
+        && incoming().status == 'waiting'
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(code)
+        && isValidBatchRoom(incoming(), code)
+        && incoming().code == existing().code
+        && incoming().hostUid == existing().hostUid
+        && incoming().questionIds == existing().questionIds
+        && incoming().updatedAt == request.time
+        && (
+          request.auth.uid == existing().hostUid
+          || (
+            incoming().status == existing().status
+            && incoming().currentIdx == existing().currentIdx
+          )
         );
       allow delete: if isAdmin() && isValidId(code);
     }

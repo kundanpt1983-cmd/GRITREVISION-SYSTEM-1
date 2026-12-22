@@ -15,7 +15,7 @@ import { NUMERIC_QUESTIONS } from '../data/numericQuestions';
 import { ALL_QUESTIONS, CHAPTERS, SVG_GRAPHS } from '../data/questionBank';
 import type { ChapterId, OwnerProfile } from '../types/grit';
 import { playCue } from '../utils/audioCue';
-import { getDisplayRedPen } from '../utils/gritLogic';
+import { getDisplayRedPen, MAX_SAFE_MARKS } from '../utils/gritLogic';
 import { ChapterKnowledgeMap } from './ChapterKnowledgeMap';
 import { ChemistryGraphSim } from './ChemistryGraphSim';
 import { ChemText } from './ChemText';
@@ -67,14 +67,14 @@ const JOURNEY_STEPS = [
   {
     day: 'Exam Day',
     title: 'Quiet Confidence',
-    body: 'Walk in with Red-Pen invariants, 27 graphs, and 3 → 7 → 14 day spaced reviews locked in.',
+    body: `Walk in with Red-Pen invariants, ${Object.keys(SVG_GRAPHS).length} graphs, and 3 → 7 → 14 day spaced reviews locked in.`,
   },
 ];
 
 const COMPARISON_ROWS = [
   {
     before: 'Re-reading 120-page PDFs and feeling “I know this” — then blanking on numericals',
-    after: 'Active recall across 460 MCQs & numericals with live MathJax rendering',
+    after: `Active recall across ${ALL_QUESTIONS.length + NUMERIC_QUESTIONS.length} MCQs & numericals with live MathJax rendering`,
   },
   {
     before: 'Repeating the exact same sign error or graph slope trap in every mock',
@@ -86,7 +86,7 @@ const COMPARISON_ROWS = [
   },
   {
     before: 'Overwhelming countdown anxiety with no clear daily finish line',
-    after: 'Calm daily question target, streak tracker, and visible marks map out of 28',
+    after: `Calm daily question target, streak tracker, and visible marks map out of ${MAX_SAFE_MARKS}`,
   },
 ];
 
@@ -170,7 +170,7 @@ export function AuthScreen({
           }
         });
       },
-      { threshold: 0.1, rootMargin: '0px 0px -32px 0px' }
+      { threshold: 0.02, rootMargin: '0px 0px -12px 0px' }
     );
     targets.forEach((el) => obs.observe(el));
     return () => obs.disconnect();
@@ -311,14 +311,14 @@ export function AuthScreen({
               className="anim-fade-up text-xs font-mono text-[var(--sigt)] font-semibold"
               style={{ animationDelay: '0.04s' }}
             >
-              7 Chapters · {totalCount} Questions · {Object.keys(SVG_GRAPHS).length} Diagrams · <span className="whitespace-nowrap">MathJax 3</span>
+              {CHAPTERS.length} Chapters · {totalCount} Questions · {Object.keys(SVG_GRAPHS).length} Diagrams · <span className="whitespace-nowrap">MathJax 3</span>
             </div>
 
             <h1
               className="anim-fade-up font-serif-editorial text-4xl sm:text-5xl font-medium tracking-tight leading-[1.08] text-[var(--ink)] text-balance"
               style={{ animationDelay: '0.12s' }}
             >
-              Physical Chemistry, rebuilt as an interactive precision lab.
+              Physical &amp; Inorganic Chemistry, rebuilt as a precision lab.
             </h1>
 
             <div
@@ -444,7 +444,7 @@ export function AuthScreen({
                 Connected Syllabus
               </div>
               <h2 className="font-serif-editorial text-3xl font-medium tracking-tight text-[var(--ink)]">
-                How all 7 chapters feed into each other.
+                How all {CHAPTERS.length} chapters feed into each other.
               </h2>
             </div>
             <span className="text-xs text-[var(--muted)]">
@@ -452,7 +452,7 @@ export function AuthScreen({
             </span>
           </div>
 
-          <div className="grit-reveal">
+          <div>
             <ChapterKnowledgeMap darkMode={darkMode} onSelectChapter={jumpToChapter} />
           </div>
         </section>

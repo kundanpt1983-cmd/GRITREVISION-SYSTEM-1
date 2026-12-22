@@ -1,0 +1,32 @@
+import type { Question } from '../types/grit';
+import {
+  INORGANIC_CHAPTERS,
+  INORGANIC_CH_INVARIANTS,
+  INORGANIC_NOTEBOOKLM_PROMPT,
+  INORGANIC_SVG_GRAPHS,
+} from './inorganicMeta';
+import { PERIODIC_QUESTIONS } from './inorganicPeriodic';
+import { BONDING_QUESTIONS } from './inorganicBonding';
+import { DFBLOCK_QUESTIONS } from './inorganicDfBlock';
+import { COORDINATION_QUESTIONS } from './inorganicCoordination';
+import { PBLOCK_QUESTIONS } from './inorganicPBlock';
+
+export {
+  INORGANIC_CHAPTERS,
+  INORGANIC_CH_INVARIANTS,
+  INORGANIC_NOTEBOOKLM_PROMPT,
+  INORGANIC_SVG_GRAPHS,
+  PERIODIC_QUESTIONS,
+  BONDING_QUESTIONS,
+  DFBLOCK_QUESTIONS,
+  COORDINATION_QUESTIONS,
+  PBLOCK_QUESTIONS,
+};
+
+export const INORGANIC_ALL_QUESTIONS: Question[] = [
+  ...PERIODIC_QUESTIONS,
+  ...BONDING_QUESTIONS,
+  ...DFBLOCK_QUESTIONS,
+  ...COORDINATION_QUESTIONS,
+  ...PBLOCK_QUESTIONS,
+];

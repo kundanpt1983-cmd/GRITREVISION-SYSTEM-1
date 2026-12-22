@@ -6,6 +6,7 @@ import {
   Megaphone,
   Pencil,
   Plus,
+  Printer,
   RefreshCw,
   Search,
   Settings,
@@ -28,7 +29,7 @@ import type {
   StudentProfile,
   WeeklyChallenge,
 } from '../types/grit';
-import { formatRelativeDate } from '../utils/gritLogic';
+import { formatRelativeDate, MAX_SAFE_MARKS } from '../utils/gritLogic';
 import {
   ADMIN_EMAIL,
   buildStudentsCsv,
@@ -342,7 +343,16 @@ export function AdminView({
             Student Cohort & Platform Control
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 no-print">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            disabled={filtered.length === 0}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)] disabled:opacity-50 cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            Print Batch PDF
+          </button>
           <button
             type="button"
             onClick={handleExportCsv}
@@ -371,7 +381,7 @@ export function AdminView({
           { label: 'Profiles Complete', value: `${kpis.completed}/${kpis.total}` },
           { label: 'Active Today', value: kpis.activeToday },
           { label: 'Avg Mastery', value: `${kpis.avgMasteryPct}%` },
-          { label: 'Avg Safe Marks', value: `${kpis.avgSafeMarks}/28` },
+          { label: 'Avg Safe Marks', value: `${kpis.avgSafeMarks}/${MAX_SAFE_MARKS}` },
           { label: 'Total Sprints', value: kpis.totalSprints },
         ].map((k) => (
           <div
@@ -658,7 +668,7 @@ export function AdminView({
                         </div>
                       </div>
                       <div className="font-mono tabular-nums text-right shrink-0">
-                        <span className="font-semibold text-[var(--ok-text)]">{s.stats.safeMarks}/28</span>
+                        <span className="font-semibold text-[var(--ok-text)]">{s.stats.safeMarks}/{MAX_SAFE_MARKS}</span>
                         <span className="text-[var(--muted)]"> · {s.stats.masteredCount}Q</span>
                       </div>
                     </div>
@@ -687,7 +697,7 @@ export function AdminView({
                       </div>
                       <div className="font-mono tabular-nums text-right shrink-0 space-y-0.5">
                         <div className="text-[var(--ink)]">
-                          {row.avgMarks}/28 marks · {row.avgMastered} mastered
+                          {row.avgMarks}/{MAX_SAFE_MARKS} marks · {row.avgMastered} mastered
                         </div>
                         <div className="text-[var(--err-text)] text-[11px]">
                           Avg weak bank: {row.avgWeak} Qs
@@ -1336,7 +1346,7 @@ export function AdminView({
                   <div className="text-[var(--muted)]">Daily Goal / Target Score</div>
                   <div className="font-mono font-semibold text-[var(--ink)]">
                     {selectedStudent.studentProfile.dailyGoal} Q/day ·{' '}
-                    {selectedStudent.studentProfile.targetScore}/28 marks
+                    {selectedStudent.studentProfile.targetScore}/{MAX_SAFE_MARKS} marks
                   </div>
                 </div>
               </div>

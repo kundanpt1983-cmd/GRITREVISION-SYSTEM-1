@@ -12,6 +12,7 @@ import type {
 } from '../types/grit';
 
 import { normalizeBatchCode } from './examLogic';
+import { MAX_SAFE_MARKS } from './gritLogic';
 
 export const ADMIN_EMAIL = 'kundanpt1983@gmail.com';
 
@@ -95,7 +96,7 @@ export function clampStudentDetails(raw: Partial<StudentDetails> | undefined): S
     coaching: String(d.coaching || '').trim().slice(0, 100),
     batchCode: normalizeBatchCode(d.batchCode || ''),
     dailyGoal: Math.min(200, Math.max(5, Math.round(Number(d.dailyGoal) || 30))),
-    targetScore: Math.min(28, Math.max(4, Math.round(Number(d.targetScore) || 24))),
+    targetScore: Math.min(MAX_SAFE_MARKS, Math.max(4, Math.round(Number(d.targetScore) || 24))),
     bio: String(d.bio || '').trim().slice(0, 240),
   };
 }
@@ -270,7 +271,7 @@ export function buildStudentsCsv(students: StudentProfile[]): string {
     'Batch Code',
     'Profile Complete',
     'Mastered',
-    'Safe Marks (28)',
+    `Safe Marks (${MAX_SAFE_MARKS})`,
     'Target Marks',
     'Weak Count',
     'Sprints',

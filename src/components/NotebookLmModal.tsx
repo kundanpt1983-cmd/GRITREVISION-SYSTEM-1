@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, X } from 'lucide-react';
-import { NOTEBOOKLM_PROMPT } from '../data/questionBank';
+import { INORGANIC_NOTEBOOKLM_PROMPT, NOTEBOOKLM_PROMPT } from '../data/questionBank';
+import type { SubjectId } from '../types/grit';
 
 interface NotebookLmModalProps {
   open: boolean;
@@ -9,7 +10,10 @@ interface NotebookLmModalProps {
 }
 
 export function NotebookLmModal({ open, onClose, onCopied }: NotebookLmModalProps) {
+  const [subject, setSubject] = useState<SubjectId>('physical');
   const [copied, setCopied] = useState(false);
+
+  const activePrompt = subject === 'inorganic' ? INORGANIC_NOTEBOOKLM_PROMPT : NOTEBOOKLM_PROMPT;
 
   useEffect(() => {
     if (!open) return;
@@ -24,7 +28,7 @@ export function NotebookLmModal({ open, onClose, onCopied }: NotebookLmModalProp
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(NOTEBOOKLM_PROMPT);
+      await navigator.clipboard.writeText(activePrompt);
       setCopied(true);
       onCopied();
       setTimeout(() => setCopied(false), 2000);
@@ -49,7 +53,7 @@ export function NotebookLmModal({ open, onClose, onCopied }: NotebookLmModalProp
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[var(--line)]">
           <div>
             <div className="text-xs font-medium text-[var(--muted)]">
-              Transcript-Locked Generator · {NOTEBOOKLM_PROMPT.length} characters
+              Transcript-Locked Generator · {activePrompt.length} characters
             </div>
             <h2
               id="nlm-modal-title"
@@ -69,12 +73,47 @@ export function NotebookLmModal({ open, onClose, onCopied }: NotebookLmModalProp
         </div>
 
         <div className="p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="tablist"
+              aria-label="Prompt subject"
+              className="inline-flex items-center rounded-lg border border-[var(--line)] bg-[var(--paper)] p-0.5"
+            >
+              {(
+                [
+                  { id: 'physical', label: 'Physical Prompt' },
+                  { id: 'inorganic', label: 'Inorganic Prompt' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={subject === tab.id}
+                  onClick={() => {
+                    setSubject(tab.id);
+                    setCopied(false);
+                  }}
+                  className={`px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+                    subject === tab.id
+                      ? 'bg-[var(--ink)] text-[var(--paper)]'
+                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <span className="text-[11px] font-mono text-[var(--muted)]">
+              {subject === 'inorganic' ? 'Periodic · Bonding · d/f · Coord · p-Block' : '7 Physical chapters'}
+            </span>
+          </div>
           <p className="text-xs leading-relaxed text-[var(--muted)]">
             Paste this prompt into NotebookLM alongside any Mind Map lecture transcript to
             generate a matching 60-question rapid-fire + NTA trap drill with Red-Pen rules.
           </p>
           <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[var(--line)] bg-[var(--paper)] p-4 text-xs leading-relaxed font-mono text-[var(--ink-2)]">
-            {NOTEBOOKLM_PROMPT}
+            {activePrompt}
           </pre>
         </div>
 

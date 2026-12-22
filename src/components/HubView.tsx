@@ -1,16 +1,22 @@
 import { useState } from 'react';
 import {
+  Activity,
   ArrowUpRight,
   BarChart3,
   BookOpen,
   CalendarClock,
+  CalendarDays,
   CheckCircle2,
   Clock,
+  FileText,
   Flame,
   FlaskConical,
   Layers,
+  ListChecks,
   Megaphone,
+  Mic,
   Network,
+  Pin,
   Play,
   RotateCcw,
   Share2,
@@ -24,7 +30,12 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
-import { ALL_QUESTIONS, CHAPTERS } from '../data/questionBank';
+import {
+  ALL_QUESTIONS,
+  CHAPTERS,
+  INORGANIC_CHAPTERS,
+  PHYSICAL_CHAPTERS,
+} from '../data/questionBank';
 import type {
   ActiveSession,
   AdminConfig,
@@ -36,12 +47,20 @@ import type {
   StudentProgress,
   StudentStats,
   StudyStreak,
+  SubjectId,
   SyncState,
+  UiLang,
   WeeklyChallenge,
 } from '../types/grit';
 import { isChallengeValid } from '../utils/examLogic';
 import { formatTimeMMSS, MAX_SAFE_MARKS } from '../utils/gritLogic';
 import { getEffectiveStreak, getExamCountdownDays } from '../utils/profileLogic';
+import {
+  loadPinnedTools,
+  savePinnedTools,
+  UI_COPY,
+  type PinnableToolId,
+} from '../utils/upgradeLogic';
 import { ChapterKnowledgeMap } from './ChapterKnowledgeMap';
 import { HolographicCard } from './HolographicCard';
 
@@ -83,6 +102,12 @@ interface HubViewProps {
   onOpenDuel?: () => void;
   onOpenInsights?: () => void;
   onOpenAdmin?: () => void;
+  onStartAdaptive?: () => void;
+  onStartStructured?: () => void;
+  onOpenVoice?: () => void;
+  onOpenFormula?: (ch?: ChapterId) => void;
+  onOpenPlanner?: () => void;
+  uiLang?: UiLang;
   isAdmin?: boolean;
 }
 
@@ -124,14 +149,42 @@ export function HubView({
   onOpenDuel,
   onOpenInsights,
   onOpenAdmin,
+  onStartAdaptive,
+  onStartStructured,
+  onOpenVoice,
+  onOpenFormula,
+  onOpenPlanner,
+  uiLang = 'en',
   isAdmin = false,
 }: HubViewProps) {
   const [showMap, setShowMap] = useState(false);
+  const [editingPins, setEditingPins] = useState(false);
+  const [subjectFilter, setSubjectFilter] = useState<'all' | SubjectId>('all');
+  const [pinned, setPinned] = useState<PinnableToolId[]>(() => loadPinnedTools());
+  const copy = UI_COPY[uiLang];
   const totalQ = ALL_QUESTIONS.length + extraQuestionsCount;
   const masterPct = Math.round((stats.masteredCount / Math.max(1, totalQ)) * 100);
   const marksPct = Math.round((stats.safeMarks / MAX_SAFE_MARKS) * 100);
   const targetPct = Math.min(100, Math.round((stats.safeMarks / Math.max(4, studentDetails.targetScore)) * 100));
   const ntaTotal = ALL_QUESTIONS.filter((q) => q.style === 'nta').length;
+
+  const subjectMarks = (subj: SubjectId) => {
+    const chList = subj === 'inorganic' ? INORGANIC_CHAPTERS : PHYSICAL_CHAPTERS;
+    let total = 0;
+    for (const ch of chList) {
+      const qs = ALL_QUESTIONS.filter((q) => q.ch === ch.id);
+      if (!qs.length) continue;
+      const m = qs.filter((q) => progress.mastered[q.id]).length;
+      total += (m / qs.length) * 4;
+    }
+    return Math.round(total);
+  };
+  const physicalMarks = subjectMarks('physical');
+  const inorganicMarks = subjectMarks('inorganic');
+  const visibleChapters =
+    subjectFilter === 'all'
+      ? CHAPTERS
+      : CHAPTERS.filter((ch) => (ch.subject ?? 'physical') === subjectFilter);
 
   const effStreak = getEffectiveStreak(streak);
   const dailyPct = Math.min(100, Math.round((effStreak.todayCount / Math.max(5, studentDetails.dailyGoal)) * 100));
@@ -221,12 +274,10 @@ export function HubView({
             )}
           </div>
           <h1 className="font-serif-editorial text-3xl sm:text-4xl font-medium tracking-tight text-[var(--ink)]">
-            Physical Chemistry Dashboard
+            {copy.dashboardTitle}
           </h1>
           <p className="text-sm text-[var(--muted)] max-w-2xl leading-relaxed">
-            {studentDetails.bio.trim()
-              ? `“${studentDetails.bio.trim()}”`
-              : `7 chapters, ${ALL_QUESTIONS.length} transcript-locked MCQs${extraQuestionsCount > 0 ? `, ${extraQuestionsCount} numerical & custom drills` : ''}, and 27 graphs. Everything in one calm workspace.`}
+            {studentDetails.bio.trim() ? `“${studentDetails.bio.trim()}”` : copy.dashboardSub}
           </p>
         </div>
 
@@ -270,6 +321,9 @@ export function HubView({
                 }`}
                 style={{ width: `${marksPct}%` }}
               />
+            </div>
+            <div className="font-mono text-[10px] text-[var(--muted)] tabular-nums">
+              Phy {physicalMarks}/28 · Inorg {inorganicMarks}/20
             </div>
           </HolographicCard>
         </div>
@@ -377,81 +431,98 @@ export function HubView({
         </HolographicCard>
       </section>
 
-      {/* Elegant Unified Workspace Quick-Launch Grid */}
-      {(onOpenLabs || onOpenDuel || onOpenInsights) && (
-        <section aria-label="Quick workspace tools" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {onOpenLabs && (
-            <button
-              type="button"
-              onClick={onOpenLabs}
-              className="group text-left rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3.5 hover:border-[var(--chem)]/60 transition cursor-pointer flex items-start justify-between gap-2"
-            >
-              <div className="space-y-1 min-w-0">
-                <FlaskConical className="w-4 h-4 text-[var(--chem)]" />
-                <div className="text-sm font-semibold text-[var(--ink)] pt-0.5 truncate">
-                  Chemistry Labs
-                </div>
-                <div className="text-xs text-[var(--muted)] truncate">
-                  Curves, 3D &amp; Periodic
-                </div>
-              </div>
-              <ArrowUpRight className="w-3.5 h-3.5 text-[var(--muted)] group-hover:text-[var(--chem)] transition shrink-0 mt-0.5" />
-            </button>
-          )}
-          {onOpenDuel && (
-            <button
-              type="button"
-              onClick={onOpenDuel}
-              className="group text-left rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3.5 hover:border-[var(--sigt)]/60 transition cursor-pointer flex items-start justify-between gap-2"
-            >
-              <div className="space-y-1 min-w-0">
-                <Swords className="w-4 h-4 text-[var(--sigt)]" />
-                <div className="text-sm font-semibold text-[var(--ink)] pt-0.5 truncate">
-                  1v1 Friend Duel
-                </div>
-                <div className="text-xs text-[var(--muted)] truncate">
-                  Live invite-code battle
-                </div>
-              </div>
-              <ArrowUpRight className="w-3.5 h-3.5 text-[var(--muted)] group-hover:text-[var(--sigt)] transition shrink-0 mt-0.5" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => onOpenRedPen()}
-            className="group text-left rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3.5 hover:border-[var(--err-border)]/60 transition cursor-pointer flex items-start justify-between gap-2"
-          >
-            <div className="space-y-1 min-w-0">
-              <BookOpen className="w-4 h-4 text-[var(--err-text)]" />
-              <div className="text-sm font-semibold text-[var(--ink)] pt-0.5 truncate">
-                Red-Pen Cards
-              </div>
-              <div className="text-xs text-[var(--muted)] truncate">
-                Traps &amp; audio review
-              </div>
+      {/* Customizable Quick-Pin Favorites Workspace Grid */}
+      {(onOpenLabs || onOpenDuel || onOpenInsights) && (() => {
+        const allTools: Array<{
+          id: PinnableToolId;
+          label: string;
+          sub: string;
+          icon: typeof FlaskConical;
+          tone: string;
+          run: () => void;
+        }> = [
+          ...(onOpenLabs ? [{ id: 'labs' as const, label: 'Chemistry Labs', sub: 'Curves, 3D & Periodic', icon: FlaskConical, tone: 'text-[var(--chem)]', run: onOpenLabs }] : []),
+          ...(onOpenDuel ? [{ id: 'duel' as const, label: 'Duel & Batch Room', sub: '1v1 & live class quiz', icon: Swords, tone: 'text-[var(--sigt)]', run: onOpenDuel }] : []),
+          ...(onStartAdaptive ? [{ id: 'adaptive' as const, label: copy.adaptiveCat, sub: copy.adaptiveSub, icon: Activity, tone: 'text-[var(--chem)]', run: onStartAdaptive }] : []),
+          ...(onOpenFormula ? [{ id: 'formulas' as const, label: copy.formulaVault, sub: copy.formulaSub, icon: FileText, tone: 'text-[var(--sigt)]', run: () => onOpenFormula('kinetics') }] : []),
+          ...(onStartStructured ? [{ id: 'structured' as const, label: copy.structuredDrill, sub: copy.structuredSub, icon: ListChecks, tone: 'text-[var(--ok-border)]', run: onStartStructured }] : []),
+          ...(onOpenVoice ? [{ id: 'voice' as const, label: copy.voiceQuiz, sub: copy.voiceSub, icon: Mic, tone: 'text-[var(--chem)]', run: onOpenVoice }] : []),
+          ...(onOpenPlanner ? [{ id: 'planner' as const, label: copy.crunchPlanner, sub: copy.crunchSub, icon: CalendarDays, tone: 'text-[var(--sigt)]', run: onOpenPlanner }] : []),
+          { id: 'redpen' as const, label: 'Red-Pen Cards', sub: 'Traps & audio review', icon: BookOpen, tone: 'text-[var(--err-text)]', run: () => onOpenRedPen() },
+          ...(onOpenInsights ? [{ id: 'insights' as const, label: 'Insights', sub: 'Calendar, vault & rank', icon: BarChart3, tone: 'text-[var(--ok-border)]', run: onOpenInsights }] : []),
+        ];
+        const togglePin = (id: PinnableToolId) => {
+          setPinned((prev) => {
+            const exists = prev.includes(id);
+            const next = exists ? prev.filter((x) => x !== id) : [...prev, id].slice(0, 6);
+            savePinnedTools(next.length ? next : ['labs', 'duel']);
+            return next.length ? next : ['labs', 'duel'];
+          });
+        };
+        const visibleTools = allTools.filter((t) => pinned.includes(t.id));
+        const shown = visibleTools.length > 0 ? visibleTools : allTools.slice(0, 4);
+        return (
+          <section aria-label="Pinned workspace tools" className="space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-mono uppercase tracking-wider text-[var(--muted)] inline-flex items-center gap-1.5">
+                <Pin className="w-3 h-3" />
+                Pinned Tools
+              </span>
+              <button
+                type="button"
+                onClick={() => setEditingPins((e) => !e)}
+                className="font-medium text-[var(--sigt)] hover:underline cursor-pointer"
+              >
+                {editingPins ? 'Done' : 'Customize Pins'}
+              </button>
             </div>
-            <ArrowUpRight className="w-3.5 h-3.5 text-[var(--muted)] group-hover:text-[var(--err-text)] transition shrink-0 mt-0.5" />
-          </button>
-          {onOpenInsights && (
-            <button
-              type="button"
-              onClick={onOpenInsights}
-              className="group text-left rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3.5 hover:border-[var(--ok-border)]/60 transition cursor-pointer flex items-start justify-between gap-2"
-            >
-              <div className="space-y-1 min-w-0">
-                <BarChart3 className="w-4 h-4 text-[var(--ok-border)]" />
-                <div className="text-sm font-semibold text-[var(--ink)] pt-0.5 truncate">
-                  Insights
-                </div>
-                <div className="text-xs text-[var(--muted)] truncate">
-                  Calendar, vault &amp; rank
-                </div>
+            {editingPins && (
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 flex flex-wrap gap-2 anim-view-enter">
+                {allTools.map((t) => {
+                  const active = pinned.includes(t.id);
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => togglePin(t.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
+                        active
+                          ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]'
+                          : 'border-[var(--line)] bg-[var(--paper)] text-[var(--ink-2)] hover:border-[var(--ink)]'
+                      }`}
+                    >
+                      {active ? '✓ ' : '+ '}
+                      {t.label}
+                    </button>
+                  );
+                })}
               </div>
-              <ArrowUpRight className="w-3.5 h-3.5 text-[var(--muted)] group-hover:text-[var(--ok-border)] transition shrink-0 mt-0.5" />
-            </button>
-          )}
-        </section>
-      )}
+            )}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {shown.map((t) => {
+                const Icon = t.icon;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={t.run}
+                    className="group text-left rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3.5 hover:border-[var(--ink)]/45 transition cursor-pointer flex items-start justify-between gap-2"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <Icon className={`w-4 h-4 ${t.tone}`} />
+                      <div className="text-sm font-semibold text-[var(--ink)] pt-0.5 truncate">
+                        {t.label}
+                      </div>
+                      <div className="text-xs text-[var(--muted)] truncate">{t.sub}</div>
+                    </div>
+                    <ArrowUpRight className="w-3.5 h-3.5 text-[var(--muted)] group-hover:text-[var(--ink)] transition shrink-0 mt-0.5" />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Quick-Resume Interrupted Sprint Banner */}
       {savedSession && onResumeSession && onDiscardSession && (
@@ -709,7 +780,7 @@ export function HubView({
               </span>
             </div>
             <div className="text-sm font-semibold text-[var(--ink)]">Boss: NTA Traps</div>
-            <div className="text-xs text-[var(--muted)]">All traps across 7 chapters</div>
+            <div className="text-xs text-[var(--muted)]">All traps across {CHAPTERS.length} chapters</div>
           </button>
 
           <button
@@ -732,41 +803,87 @@ export function HubView({
       {/* Flat Hairline-Divided Chapter List */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-baseline gap-3">
+          <div className="flex flex-wrap items-baseline gap-3">
             <h2 className="font-serif-editorial text-xl font-medium text-[var(--ink)]">
               Chapters
             </h2>
             <span className="text-xs font-mono text-[var(--muted)] tabular-nums">
-              {CHAPTERS.length} modules · {stats.totalSprints} sprints completed
+              {visibleChapters.length} of {CHAPTERS.length} modules · {stats.totalSprints} sprints completed
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowMap((s) => !s)}
-            className={`btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-              showMap
-                ? 'border-[var(--chem)] bg-[var(--selected)] text-[var(--chem)]'
-                : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]'
-            }`}
-          >
-            <Network className="w-3.5 h-3.5" />
-            {showMap ? 'Hide Concept Map' : 'Concept Map'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="tablist"
+              aria-label="Filter chapters by subject"
+              className="inline-flex items-center rounded-lg border border-[var(--line)] bg-[var(--surface)] p-0.5"
+            >
+              {(
+                [
+                  { id: 'all', label: `All (${CHAPTERS.length})` },
+                  { id: 'physical', label: `Physical (${PHYSICAL_CHAPTERS.length})` },
+                  { id: 'inorganic', label: `Inorganic (${INORGANIC_CHAPTERS.length})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={subjectFilter === tab.id}
+                  onClick={() => setSubjectFilter(tab.id)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+                    subjectFilter === tab.id
+                      ? 'bg-[var(--ink)] text-[var(--paper)]'
+                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowMap((s) => {
+                  const next = !s;
+                  if (next) {
+                    window.setTimeout(() => {
+                      document
+                        .getElementById('hub-concept-map-panel')
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }, 60);
+                  }
+                  return next;
+                });
+              }}
+              className={`btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                showMap
+                  ? 'border-[var(--chem)] bg-[var(--selected)] text-[var(--chem)]'
+                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]'
+              }`}
+            >
+              <Network className="w-3.5 h-3.5" />
+              {showMap ? 'Hide Concept Map' : 'Concept Map'}
+            </button>
+          </div>
         </div>
 
         {showMap && (
-          <div className="anim-view-enter">
+          <div id="hub-concept-map-panel" className="anim-view-enter scroll-mt-20">
             <ChapterKnowledgeMap
               progress={progress}
               darkMode={preferences.darkMode}
               onSelectChapter={onStartChapter}
+              onOpenFormula={onOpenFormula}
+              onOpenBoxes={onOpenBoxes}
+              initialSubject={subjectFilter === 'inorganic' ? 'inorganic' : 'physical'}
               compact
             />
           </div>
         )}
 
         <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] divide-y divide-[var(--line)] overflow-hidden">
-          {CHAPTERS.map((ch, idx) => {
+          {visibleChapters.map((ch) => {
+            const idx = CHAPTERS.findIndex((c) => c.id === ch.id);
             const qs = ALL_QUESTIONS.filter((q) => q.ch === ch.id);
             const mastered = qs.filter((q) => progress.mastered[q.id]).length;
             const weak = qs.filter((q) => progress.weak[q.id]).length;
@@ -826,6 +943,16 @@ export function HubView({
                 </div>
 
                 <div className="pl-7 md:pl-0 flex flex-wrap items-center gap-2 shrink-0">
+                  {onOpenFormula && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenFormula(ch.id)}
+                      className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:text-[var(--ink)] hover:border-[var(--chem)] cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      Formula
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onOpenBoxes(ch.id)}

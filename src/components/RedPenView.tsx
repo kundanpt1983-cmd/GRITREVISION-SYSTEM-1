@@ -136,7 +136,7 @@ export function RedPenView({
             GRIT · Red-Pen Revision Sheet
           </h1>
           <span className="font-mono text-xs text-[#5f5f68]">
-            {filtered.length} rules · {chapter === 'all' ? 'All 7 Chapters' : CH_MAP[chapter]?.name}
+            {filtered.length} rules · {chapter === 'all' ? `All ${CHAPTERS.length} Chapters` : CH_MAP[chapter]?.name}
           </span>
         </div>
         {(box !== 'all' || query.trim()) && (
@@ -232,7 +232,7 @@ export function RedPenView({
             aria-label="Filter by chapter"
             className="w-full h-10 px-3 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-sm text-[var(--ink)]"
           >
-            <option value="all">All 7 Chapters</option>
+            <option value="all">All {CHAPTERS.length} Chapters</option>
             {CHAPTERS.map((ch) => (
               <option key={ch.id} value={ch.id}>
                 {ch.name}
