@@ -27,8 +27,11 @@
   --rev-tint: #f0f9ff;
   --amber-text: #9a3412;
   --amber-bg: #ffedd5;
+  --lab-glow-a: rgba(3, 105, 161, 0.055);
+  --lab-glow-b: rgba(15, 118, 110, 0.045);
   --lab-grid: rgba(15, 23, 42, 0.04);
   --holo-glow: rgba(3, 105, 161, 0.11);
+  --card-shadow: 0 1px 2px rgba(13, 22, 36, 0.04), 0 8px 24px -16px rgba(13, 22, 36, 0.12);
   --q-font-size: 21px;
 }
 
@@ -58,8 +61,11 @@
   --rev-tint: rgba(56, 189, 248, 0.14);
   --amber-text: #fdba74;
   --amber-bg: rgba(234, 88, 12, 0.18);
+  --lab-glow-a: rgba(56, 189, 248, 0.08);
+  --lab-glow-b: rgba(45, 212, 191, 0.06);
   --lab-grid: rgba(148, 163, 184, 0.045);
   --holo-glow: rgba(56, 189, 248, 0.15);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 32px -18px rgba(0, 0, 0, 0.55);
 }
 
 html {
@@ -72,13 +78,21 @@ body {
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--paper);
   background-image:
-    linear-gradient(to right, var(--lab-grid) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--lab-grid) 1px, transparent 1px);
-  background-size: 36px 36px;
-  background-position: -1px -1px;
+    radial-gradient(960px 520px at 14% -4%, var(--lab-glow-a), transparent 62%),
+    radial-gradient(820px 480px at 88% 4%, var(--lab-glow-b), transparent 60%);
+  background-repeat: no-repeat;
   color: var(--ink);
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.25s ease, color 0.25s ease;
   -webkit-font-smoothing: antialiased;
+}
+
+.editorial-card {
+  box-shadow: var(--card-shadow);
+  transition: border-color 0.2s ease, transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.editorial-card:hover {
+  border-color: color-mix(in srgb, var(--sigt) 42%, var(--line));
 }
 
 .font-serif-editorial {

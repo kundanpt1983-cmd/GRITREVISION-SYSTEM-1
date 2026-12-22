@@ -1,6 +1,6 @@
 {
-  "name": "GRIT Physical Chemistry CBT",
-  "description": "Multi-student Physical Chemistry Mind Map CBT revision platform (450 MCQs, 27 graphs) with Google Sign-In, isolated cloud progress database, and point-in-time backups.",
+  "name": "GRIT Chemistry CBT",
+  "description": "Multi-student Physical, Inorganic & Organic Chemistry Mind Map CBT revision lab (20 chapters, 1,098 MCQs & numericals, 45 diagrams) with Google Sign-In and cloud progress sync.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
