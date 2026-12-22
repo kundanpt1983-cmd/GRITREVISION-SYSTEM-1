@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Activity,
   ArrowUpRight,
+  Atom,
   BarChart3,
   Beaker,
   BookOpen,
@@ -69,7 +70,9 @@ import {
   type PinnableToolId,
 } from '../utils/upgradeLogic';
 import { ChapterKnowledgeMap } from './ChapterKnowledgeMap';
+import { FlashcardModal } from './FlashcardModal';
 import { HolographicCard } from './HolographicCard';
+import { InorganicSwitchboardModal } from './InorganicSwitchboardModal';
 import { StudentGuideVideo } from './StudentGuideVideo';
 
 interface HubViewProps {
@@ -173,6 +176,8 @@ export function HubView({
 }: HubViewProps) {
   const [showMap, setShowMap] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [showInorganicBoard, setShowInorganicBoard] = useState(false);
+  const [showFlashcards, setShowFlashcards] = useState(false);
   const [editingPins, setEditingPins] = useState(false);
   const [subjectFilter, setSubjectFilter] = useState<'all' | SubjectId>('all');
   const [pinned, setPinned] = useState<PinnableToolId[]>(() => loadPinnedTools());
@@ -744,6 +749,22 @@ export function HubView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowInorganicBoard(true)}
+              className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--chem)] transition cursor-pointer"
+            >
+              <Atom className="w-3.5 h-3.5 text-[var(--chem)]" />
+              Inorganic Switchboard
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowFlashcards(true)}
+              className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)] transition cursor-pointer"
+            >
+              <Layers className="w-3.5 h-3.5 text-[var(--ink-2)]" />
+              Red-Pen Flashcards
+            </button>
             {onOpenMockBuilder && (
               <button
                 type="button"
@@ -1090,6 +1111,17 @@ export function HubView({
           </div>
         </div>
       )}
+      <InorganicSwitchboardModal
+        open={showInorganicBoard}
+        onClose={() => setShowInorganicBoard(false)}
+        uiLang={uiLang}
+        onPracticeChapter={onStartChapter}
+      />
+
+      <FlashcardModal
+        open={showFlashcards}
+        onClose={() => setShowFlashcards(false)}
+      />
     </main>
   );
 }
