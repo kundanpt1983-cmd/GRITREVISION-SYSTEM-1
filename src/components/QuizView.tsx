@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   Flag,
+  Keyboard,
   Lightbulb,
   Loader2,
   Moon,
@@ -114,6 +115,7 @@ export function QuizView({
 }: QuizViewProps) {
   const [confirmExit, setConfirmExit] = useState(false);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const [showBurst, setShowBurst] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [draftNote, setDraftNote] = useState(noteText);
@@ -226,11 +228,18 @@ export function QuizView({
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-      if (confirmExit || confirmSubmit) {
+      if (confirmExit || confirmSubmit || showShortcuts) {
         if (e.key === 'Escape') {
           setConfirmExit(false);
           setConfirmSubmit(false);
+          setShowShortcuts(false);
         }
+        return;
+      }
+
+      if (e.key === '?') {
+        e.preventDefault();
+        setShowShortcuts((s) => !s);
         return;
       }
 
@@ -277,6 +286,7 @@ export function QuizView({
   }, [
     confirmExit,
     confirmSubmit,
+    showShortcuts,
     isAnswered,
     isBlind,
     isNumeric,
@@ -455,6 +465,16 @@ export function QuizView({
                     <span className="hidden sm:inline">{isBookmarked ? 'Saved' : 'Note'}</span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setShowShortcuts(true)}
+                  aria-label="Keyboard shortcuts"
+                  title="Keyboard shortcuts (?)"
+                  className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--line)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer"
+                >
+                  <Keyboard className="w-3 h-3" />
+                  <span>?</span>
+                </button>
                 <span>
                   {isAnswered
                     ? `${answer?.timeSec ?? 0}s${answer?.slow ? ' · Slow' : ''}`
@@ -1153,6 +1173,51 @@ export function QuizView({
                 Submit & View Autopsy
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {showShortcuts && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+          onClick={() => setShowShortcuts(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Keyboard Shortcuts"
+        >
+          <div
+            className="max-w-sm w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5 space-y-4 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif-editorial text-lg font-medium text-[var(--ink)]">
+                Keyboard Shortcuts
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowShortcuts(false)}
+                aria-label="Close shortcuts"
+                className="p-1 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <dl className="space-y-2 text-xs">
+              {[
+                ['1–4 / A–D', 'Select option A–D'],
+                ['Enter / Space / →', 'Save & next question'],
+                ['F', 'Flag for review & next'],
+                ['S', 'Skip question'],
+                ['?', 'Toggle this shortcuts guide'],
+                ['Esc', 'Close modal'],
+              ].map(([key, desc]) => (
+                <div key={key} className="flex items-center justify-between gap-3 py-1 border-b border-[var(--line)] last:border-b-0">
+                  <dt className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]">
+                    {key}
+                  </dt>
+                  <dd className="text-[var(--muted)] text-right">{desc}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </div>
       )}

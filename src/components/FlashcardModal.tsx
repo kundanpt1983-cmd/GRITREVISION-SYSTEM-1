@@ -49,6 +49,7 @@ export function FlashcardModal({ open, onClose }: FlashcardModalProps) {
   const [idx, setIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [knownIds, setKnownIds] = useState<Set<string>>(() => loadKnownIds());
+  const [ratingCounts, setRatingCounts] = useState({ again: 0, hard: 0, easy: 0 });
 
   useEffect(() => {
     try {
@@ -120,6 +121,19 @@ export function FlashcardModal({ open, onClose }: FlashcardModalProps) {
       else next.add(card.id);
       return next;
     });
+  };
+
+  const rateCard = (rating: 'again' | 'hard' | 'easy') => {
+    if (!card) return;
+    setRatingCounts((r) => ({ ...r, [rating]: r[rating] + 1 }));
+    setKnownIds((prev) => {
+      const next = new Set(prev);
+      if (rating === 'easy') next.add(card.id);
+      else next.delete(card.id);
+      return next;
+    });
+    setFlipped(false);
+    if (idx < deck.length - 1) setIdx((i) => i + 1);
   };
 
   return (
@@ -309,18 +323,45 @@ export function FlashcardModal({ open, onClose }: FlashcardModalProps) {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={toggleKnown}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-              isKnown
-                ? 'border-[var(--ok-border)] bg-[var(--ok-tint)] text-[var(--ok-text)]'
-                : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]'
-            }`}
-          >
-            <Check className="w-3.5 h-3.5" />
-            {isKnown ? 'Marked Known' : 'Got It (K)'}
-          </button>
+          {flipped && card ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => rateCard('again')}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--err-border)]/45 bg-[var(--err-tint)]/60 text-[var(--err-text)] hover:border-[var(--err-border)] cursor-pointer"
+              >
+                Again{ratingCounts.again > 0 ? ` (${ratingCounts.again})` : ''}
+              </button>
+              <button
+                type="button"
+                onClick={() => rateCard('hard')}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--accent-warm)]/45 bg-[var(--rev-tint)] text-[var(--accent-warm)] hover:border-[var(--accent-warm)] cursor-pointer"
+              >
+                Hard{ratingCounts.hard > 0 ? ` (${ratingCounts.hard})` : ''}
+              </button>
+              <button
+                type="button"
+                onClick={() => rateCard('easy')}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--ok-border)]/50 bg-[var(--ok-tint)] text-[var(--ok-text)] hover:border-[var(--ok-border)] cursor-pointer"
+              >
+                <Check className="w-3.5 h-3.5" />
+                Easy{ratingCounts.easy > 0 ? ` (${ratingCounts.easy})` : ''}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={toggleKnown}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                isKnown
+                  ? 'border-[var(--ok-border)] bg-[var(--ok-tint)] text-[var(--ok-text)]'
+                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]'
+              }`}
+            >
+              <Check className="w-3.5 h-3.5" />
+              {isKnown ? 'Marked Known' : 'Got It (K)'}
+            </button>
+          )}
         </div>
       </div>
     </div>

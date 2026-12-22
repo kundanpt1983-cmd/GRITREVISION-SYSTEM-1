@@ -110,6 +110,58 @@ export function ResultsView({
     }
 
     const jeeScore = calculateJeeScore(session.answers);
+    const maxScore = total * 4;
+    const scorePct = maxScore > 0 ? (jeeScore / maxScore) * 100 : 0;
+    const estPercentile =
+      scorePct >= 88
+        ? '99+'
+        : scorePct >= 75
+        ? '97–99'
+        : scorePct >= 62
+        ? '93–97'
+        : scorePct >= 48
+        ? '85–93'
+        : scorePct >= 34
+        ? '72–85'
+        : '<72';
+
+    const branchMap: Record<
+      'physical' | 'inorganic' | 'organic',
+      { id: 'physical' | 'inorganic' | 'organic'; label: string; right: number; wrong: number; skipped: number; total: number; score: number }
+    > = {
+      physical: { id: 'physical', label: 'Physical', right: 0, wrong: 0, skipped: 0, total: 0, score: 0 },
+      inorganic: { id: 'inorganic', label: 'Inorganic', right: 0, wrong: 0, skipped: 0, total: 0, score: 0 },
+      organic: { id: 'organic', label: 'Organic', right: 0, wrong: 0, skipped: 0, total: 0, score: 0 },
+    };
+    for (const q of session.questions) {
+      const subj = (CH_MAP[q.ch]?.subject ?? 'physical') as 'physical' | 'inorganic' | 'organic';
+      const b = branchMap[subj];
+      b.total += 1;
+      const a = session.answers[q.id];
+      if (!a) b.skipped += 1;
+      else if (a.correct) {
+        b.right += 1;
+        b.score += 4;
+      } else {
+        b.wrong += 1;
+        b.score -= 1;
+      }
+    }
+    const branches = Object.values(branchMap).filter((b) => b.total > 0);
+
+    let fastRight = 0;
+    let slowRight = 0;
+    let fastWrong = 0;
+    let slowWrong = 0;
+    for (const q of session.questions) {
+      const a = session.answers[q.id];
+      if (!a) continue;
+      if (a.correct && !a.slow) fastRight += 1;
+      else if (a.correct && a.slow) slowRight += 1;
+      else if (!a.correct && !a.slow) fastWrong += 1;
+      else slowWrong += 1;
+    }
+
     const accuracy = answeredCount ? Math.round((right / answeredCount) * 100) : 0;
     const avgPace = answeredCount ? Math.round(timeSum / answeredCount) : 0;
     return {
@@ -119,7 +171,14 @@ export function ResultsView({
       skipped,
       slowCount,
       jeeScore,
-      maxScore: total * 4,
+      maxScore,
+      negLost: wrong,
+      fastRight,
+      slowRight,
+      fastWrong,
+      slowWrong,
+      estPercentile,
+      branches,
       accuracy,
       avgPace,
       tags: Array.from(tagCounts.entries()).sort((a, b) => b[1] - a[1]),
@@ -242,12 +301,18 @@ export function ResultsView({
       </div>
 
       {/* KPI Strip */}
-      <section className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <section className="grid grid-cols-2 md:grid-cols-6 gap-3">
         <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-1">
           <div className="text-xs text-[var(--muted)]">JEE Score (+4/−1)</div>
           <div className="font-mono text-2xl font-semibold tabular-nums text-[var(--ink)]">
             {summary.jeeScore >= 0 ? `+${summary.jeeScore}` : summary.jeeScore}
             <span className="text-xs font-normal text-[var(--muted)]"> / {summary.maxScore}</span>
+          </div>
+        </div>
+        <div className="rounded-xl border border-[var(--chem)]/40 bg-[var(--surface)] p-4 space-y-1">
+          <div className="text-xs text-[var(--muted)]">Est. %ile Band</div>
+          <div className="font-mono text-2xl font-semibold tabular-nums text-[var(--chem)]">
+            {summary.estPercentile}
           </div>
         </div>
         <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-1">
@@ -268,13 +333,90 @@ export function ResultsView({
             {summary.avgPace}s
           </div>
         </div>
-        <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-1 col-span-2 md:col-span-1">
+        <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-1">
           <div className="text-xs text-[var(--muted)]">Slow (&gt;25s)</div>
           <div className="font-mono text-2xl font-semibold tabular-nums text-[var(--sigt)]">
             {summary.slowCount}
           </div>
         </div>
       </section>
+
+      {summary.branches.length > 1 && (
+        <section className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+              Branch-Wise Breakdown
+            </h2>
+            <span className="text-[11px] font-mono text-[var(--muted)]">
+              Est. %ile is indicative from score ratio
+            </span>
+          </div>
+          <div className="grid sm:grid-cols-3 gap-3">
+            {summary.branches.map((b) => {
+              const attempted = b.right + b.wrong;
+              const acc = attempted > 0 ? Math.round((b.right / attempted) * 100) : 0;
+              return (
+                <div key={b.id} className="rounded-lg border border-[var(--line)] bg-[var(--paper)] p-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[var(--ink)]">{b.label}</span>
+                    <span className="font-mono font-semibold tabular-nums text-[var(--ink)]">
+                      {b.score >= 0 ? `+${b.score}` : b.score} / {b.total * 4}
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-[var(--track)] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[var(--sigt)] transition-all duration-300"
+                      style={{ width: `${acc}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-mono text-[var(--muted)] tabular-nums">
+                    <span>{b.right}R · {b.wrong}W · {b.skipped}S</span>
+                    <span>{acc}% acc</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {summary.right + summary.wrong > 0 && (
+        <section className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+              Time × Accuracy Matrix
+            </h2>
+            {summary.negLost > 0 && (
+              <span className="text-xs font-mono text-[var(--err-text)]">
+                Negative penalty: <strong>−{summary.negLost}</strong> · Potential if skipped:{' '}
+                <strong>{summary.jeeScore + summary.negLost}/{summary.maxScore}</strong>
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div className="rounded-lg border border-[var(--ok-border)]/45 bg-[var(--ok-tint)]/45 p-3 space-y-0.5">
+              <div className="text-[11px] font-semibold text-[var(--ok-text)]">Sharp &amp; Right</div>
+              <div className="font-mono text-xl font-semibold tabular-nums text-[var(--ink)]">{summary.fastRight}</div>
+              <div className="text-[10px] text-[var(--muted)]">≤25s · Correct</div>
+            </div>
+            <div className="rounded-lg border border-[var(--line)] bg-[var(--paper)] p-3 space-y-0.5">
+              <div className="text-[11px] font-semibold text-[var(--ink-2)]">Slow &amp; Right</div>
+              <div className="font-mono text-xl font-semibold tabular-nums text-[var(--ink)]">{summary.slowRight}</div>
+              <div className="text-[10px] text-[var(--muted)]">&gt;25s · Speed up</div>
+            </div>
+            <div className="rounded-lg border border-[var(--accent-warm)]/45 bg-[var(--rev-tint)]/55 p-3 space-y-0.5">
+              <div className="text-[11px] font-semibold text-[var(--accent-warm)]">Rushed Wrong</div>
+              <div className="font-mono text-xl font-semibold tabular-nums text-[var(--ink)]">{summary.fastWrong}</div>
+              <div className="text-[10px] text-[var(--muted)]">≤25s · Silly trap</div>
+            </div>
+            <div className="rounded-lg border border-[var(--err-border)]/45 bg-[var(--err-tint)]/50 p-3 space-y-0.5">
+              <div className="text-[11px] font-semibold text-[var(--err-text)]">Time-Sink Wrong</div>
+              <div className="font-mono text-xl font-semibold tabular-nums text-[var(--ink)]">{summary.slowWrong}</div>
+              <div className="text-[10px] text-[var(--muted)]">&gt;25s · Skip earlier</div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {confidence.totalRated > 0 && (
         <section className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 flex flex-wrap items-center justify-between gap-4">
