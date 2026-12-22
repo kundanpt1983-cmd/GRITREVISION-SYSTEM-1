@@ -70,6 +70,7 @@ import {
 } from '../utils/upgradeLogic';
 import { ChapterKnowledgeMap } from './ChapterKnowledgeMap';
 import { HolographicCard } from './HolographicCard';
+import { StudentGuideVideo } from './StudentGuideVideo';
 
 interface HubViewProps {
   progress: StudentProgress;
@@ -171,6 +172,7 @@ export function HubView({
   isAdmin = false,
 }: HubViewProps) {
   const [showMap, setShowMap] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const [editingPins, setEditingPins] = useState(false);
   const [subjectFilter, setSubjectFilter] = useState<'all' | SubjectId>('all');
   const [pinned, setPinned] = useState<PinnableToolId[]>(() => loadPinnedTools());
@@ -280,6 +282,15 @@ export function HubView({
               className="text-[var(--ink-2)] hover:underline cursor-pointer"
             >
               Goals
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => setShowGuide(true)}
+              className="inline-flex items-center gap-1 text-[var(--accent-warm)] hover:underline cursor-pointer font-semibold"
+            >
+              <Play className="w-3 h-3 fill-current" />
+              Guide (Hinglish)
             </button>
             {isAdmin && onOpenAdmin && (
               <>
@@ -1055,6 +1066,30 @@ export function HubView({
           })}
         </div>
       </section>
+
+      {showGuide && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+          onClick={() => setShowGuide(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="GRIT Student Guide in Hinglish"
+        >
+          <div
+            className="w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <StudentGuideVideo
+              autoPlaySignal={1}
+              onClose={() => setShowGuide(false)}
+              onStartLab={() => {
+                setShowGuide(false);
+                onStartWarmup?.();
+              }}
+            />
+          </div>
+        </div>
+      )}
     </main>
   );
 }

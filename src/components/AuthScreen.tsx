@@ -7,6 +7,8 @@ import {
   FlaskConical,
   Layers,
   Moon,
+  Play,
+  Search,
   Sun,
   Volume2,
   VolumeX,
@@ -31,6 +33,7 @@ import { HolographicCard } from './HolographicCard';
 import { LandingMiniQuiz } from './LandingMiniQuiz';
 import { MagneticButton } from './MagneticButton';
 import { MathJaxPlayground } from './MathJaxPlayground';
+import { StudentGuideVideo } from './StudentGuideVideo';
 
 const LazyOrbitalHero3D = lazy(() =>
   import('./OrbitalHero3D').then((m) => ({ default: m.OrbitalHero3D }))
@@ -160,6 +163,8 @@ export function AuthScreen({
 }: AuthScreenProps) {
   const [mantraIdx, setMantraIdx] = useState(0);
   const [chapterSubject, setChapterSubject] = useState<'all' | SubjectId>('all');
+  const [chapterSearch, setChapterSearch] = useState('');
+  const [guideAutoPlaySignal, setGuideAutoPlaySignal] = useState(0);
   const [expandedCh, setExpandedCh] = useState<ChapterId | null>('kinetics');
   const [scrollPct, setScrollPct] = useState(0);
   const [ownerImgFailed, setOwnerImgFailed] = useState(false);
@@ -257,17 +262,34 @@ export function AuthScreen({
   }, []);
 
   const visibleChapters = useMemo(() => {
-    if (chapterSubject === 'all') return chapterMeta;
-    return chapterMeta.filter((item) => item.subj === chapterSubject);
-  }, [chapterMeta, chapterSubject]);
+    const q = chapterSearch.trim().toLowerCase();
+    return chapterMeta.filter((item) => {
+      if (chapterSubject !== 'all' && item.subj !== chapterSubject) return false;
+      if (!q) return true;
+      return (
+        item.ch.name.toLowerCase().includes(q) ||
+        item.ch.short.toLowerCase().includes(q) ||
+        (item.ch.desc ?? '').toLowerCase().includes(q) ||
+        item.boxes.some((b) => b.toLowerCase().includes(q)) ||
+        item.sampleRule.toLowerCase().includes(q)
+      );
+    });
+  }, [chapterMeta, chapterSubject, chapterSearch]);
 
   const totalCount = ALL_QUESTIONS.length + NUMERIC_QUESTIONS.length;
   const diagramCount = Object.keys(SVG_GRAPHS).length;
   const showOwnerImg = Boolean(owner.photo) && isSafePhotoSrc(owner.photo) && !ownerImgFailed;
 
+  const watchGuide = () => {
+    tick();
+    document.getElementById('guide')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setGuideAutoPlaySignal((s) => s + 1);
+  };
+
   const jumpToSubject = (subj: SubjectId) => {
     tick();
     setChapterSubject(subj);
+    setChapterSearch('');
     const first = CHAPTERS.find((c) => (c.subject ?? 'physical') === subj);
     if (first) setExpandedCh(first.id);
     document.getElementById('chapters')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -339,6 +361,9 @@ export function AuthScreen({
           >
             <a href="#subjects" className="hover:text-[var(--ink)] transition whitespace-nowrap shrink-0">
               Subjects
+            </a>
+            <a href="#guide" className="hover:text-[var(--ink)] transition whitespace-nowrap shrink-0">
+              Hinglish Guide
             </a>
             <a href="#labs" className="hover:text-[var(--ink)] transition whitespace-nowrap shrink-0">
               Labs
@@ -431,7 +456,7 @@ export function AuthScreen({
             </p>
 
             <div
-              className="anim-fade-up flex flex-col sm:flex-row sm:items-center gap-3 pt-1"
+              className="anim-fade-up flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 pt-1"
               style={{ animationDelay: '0.32s' }}
             >
               <MagneticButton
@@ -453,6 +478,15 @@ export function AuthScreen({
                 <span>Practice Locally</span>
                 <ArrowRight className="w-3.5 h-3.5 text-[var(--sigt)]" />
               </MagneticButton>
+
+              <button
+                type="button"
+                onClick={watchGuide}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[var(--sigt)] hover:underline cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>Watch Hinglish Guide (1 min)</span>
+              </button>
             </div>
 
             {authError && (
@@ -590,23 +624,49 @@ export function AuthScreen({
           </div>
         </section>
 
-        {/* 3. INTERACTIVE CHEMISTRY GRAPH SIMULATOR + LIVE MATHJAX PLAYGROUND */}
-        <section id="labs" className="max-w-6xl mx-auto px-4 sm:px-6 py-14 lg:py-20 space-y-8 scroll-mt-16">
-          <div className="max-w-2xl space-y-2 grit-reveal">
-            <div className="text-xs font-mono text-[var(--sigt)] font-semibold uppercase tracking-wide">
-              Try the Instruments
+        {/* 2.5. HINGLISH STUDENT GUIDE VIDEO WALKTHROUGH */}
+        <section id="guide" className="max-w-6xl mx-auto px-4 sm:px-6 py-14 lg:py-20 space-y-6 scroll-mt-16">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 grit-reveal">
+            <div className="max-w-2xl space-y-2">
+              <div className="text-xs font-mono text-[var(--accent-warm)] font-semibold uppercase tracking-wide">
+                Student Walkthrough · Hinglish
+              </div>
+              <h2 className="font-serif-editorial text-3xl font-medium tracking-tight text-[var(--ink)] text-balance">
+                Ek minute mein samjho GRIT kaise use karein — Hinglish mein.
+              </h2>
             </div>
-            <h2 className="font-serif-editorial text-3xl font-medium tracking-tight text-[var(--ink)] text-balance">
-              Drag live kinetics curves and typeset equations offline.
-            </h2>
+            <span className="font-mono text-xs text-[var(--muted)] tabular-nums">
+              Interactive tour · Voice + Captions (CC)
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
-            <div className="min-w-0 grit-reveal">
-              <ChemistryGraphSim onPlayTick={tick} />
+          <div className="grit-reveal">
+            <StudentGuideVideo
+              autoPlaySignal={guideAutoPlaySignal}
+              onStartLab={onContinueLocal}
+            />
+          </div>
+        </section>
+
+        {/* 3. INTERACTIVE CHEMISTRY GRAPH SIMULATOR + LIVE MATHJAX PLAYGROUND */}
+        <section id="labs" className="border-y border-[var(--line)] bg-[var(--surface-2)]/50 scroll-mt-16">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 lg:py-20 space-y-8">
+            <div className="max-w-2xl space-y-2 grit-reveal">
+              <div className="text-xs font-mono text-[var(--sigt)] font-semibold uppercase tracking-wide">
+                Try the Instruments
+              </div>
+              <h2 className="font-serif-editorial text-3xl font-medium tracking-tight text-[var(--ink)] text-balance">
+                Drag live kinetics curves and typeset equations offline.
+              </h2>
             </div>
-            <div className="min-w-0 grit-reveal" style={{ transitionDelay: '0.08s' }}>
-              <MathJaxPlayground onPlayTick={tick} />
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
+              <div className="min-w-0 grit-reveal">
+                <ChemistryGraphSim onPlayTick={tick} />
+              </div>
+              <div className="min-w-0 grit-reveal" style={{ transitionDelay: '0.08s' }}>
+                <MathJaxPlayground onPlayTick={tick} />
+              </div>
             </div>
           </div>
         </section>
@@ -733,57 +793,91 @@ export function AuthScreen({
         {/* 8. FILTERABLE 20-CHAPTER EXPANDABLE DECK */}
         <section id="chapters" className="border-t border-[var(--line)] bg-[var(--surface-2)]/45 scroll-mt-16">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 lg:py-20 space-y-6">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 grit-reveal">
-              <div className="space-y-1.5">
-                <div className="text-xs font-mono text-[var(--muted)] font-semibold uppercase tracking-wide">
-                  Peek Inside the Deck
+            <div className="flex flex-col gap-4 grit-reveal">
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="text-xs font-mono text-[var(--muted)] font-semibold uppercase tracking-wide">
+                    Peek Inside the Deck
+                  </div>
+                  <h2 className="font-serif-editorial text-3xl font-medium tracking-tight text-[var(--ink)]">
+                    Explore all {CHAPTERS.length} Chemistry chapters.
+                  </h2>
                 </div>
-                <h2 className="font-serif-editorial text-3xl font-medium tracking-tight text-[var(--ink)]">
-                  Explore all {CHAPTERS.length} Chemistry chapters.
-                </h2>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <div
+                    role="tablist"
+                    aria-label="Filter chapters by branch"
+                    className="inline-flex items-center rounded-lg border border-[var(--line)] bg-[var(--surface)] p-0.5"
+                  >
+                    {(
+                      [
+                        { id: 'all', label: `All (${CHAPTERS.length})` },
+                        { id: 'physical', label: `Physical (${PHYSICAL_CHAPTERS.length})` },
+                        { id: 'inorganic', label: `Inorganic (${INORGANIC_CHAPTERS.length})` },
+                        { id: 'organic', label: `Organic (${ORGANIC_CHAPTERS.length})` },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={chapterSubject === tab.id}
+                        onClick={() => {
+                          tick();
+                          setChapterSubject(tab.id);
+                        }}
+                        className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                          chapterSubject === tab.id
+                            ? 'bg-[var(--ink)] text-[var(--paper)]'
+                            : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <div
-                  role="tablist"
-                  aria-label="Filter chapters by branch"
-                  className="inline-flex items-center rounded-lg border border-[var(--line)] bg-[var(--surface)] p-0.5"
-                >
-                  {(
-                    [
-                      { id: 'all', label: `All (${CHAPTERS.length})` },
-                      { id: 'physical', label: `Physical (${PHYSICAL_CHAPTERS.length})` },
-                      { id: 'inorganic', label: `Inorganic (${INORGANIC_CHAPTERS.length})` },
-                      { id: 'organic', label: `Organic (${ORGANIC_CHAPTERS.length})` },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={chapterSubject === tab.id}
-                      onClick={() => {
-                        tick();
-                        setChapterSubject(tab.id);
-                      }}
-                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
-                        chapterSubject === tab.id
-                          ? 'bg-[var(--ink)] text-[var(--paper)]'
-                          : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-                <span className="hidden xl:inline-flex items-center gap-1.5 text-xs font-mono text-[var(--muted)] tabular-nums">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <label className="relative flex-1 max-w-md">
+                  <Search className="w-3.5 h-3.5 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={chapterSearch}
+                    onChange={(e) => setChapterSearch(e.target.value)}
+                    placeholder='Search chapter or topic (e.g. GOC, Nernst, p-Block, Aldol)...'
+                    className="w-full pl-9 pr-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-xs sm:text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[var(--sigt)] transition"
+                  />
+                </label>
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[var(--muted)] tabular-nums">
                   <Layers className="w-3.5 h-3.5 shrink-0" />
-                  <span>Click any row to preview</span>
+                  <span>
+                    Showing {visibleChapters.length} of {CHAPTERS.length} · click any row to preview
+                  </span>
                 </span>
               </div>
             </div>
 
             <div className="grit-reveal editorial-card rounded-2xl border border-[var(--line)] bg-[var(--surface)] divide-y divide-[var(--line)] overflow-hidden">
+              {visibleChapters.length === 0 && (
+                <div className="px-6 py-10 text-center space-y-2">
+                  <p className="text-sm font-medium text-[var(--ink)]">
+                    No chapters match “{chapterSearch}”.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChapterSearch('');
+                      setChapterSubject('all');
+                    }}
+                    className="text-xs font-semibold text-[var(--sigt)] hover:underline cursor-pointer"
+                  >
+                    Reset search &amp; filters
+                  </button>
+                </div>
+              )}
               {visibleChapters.map(({ ch, subj, total, ntaCount, rapidCount, boxes, sampleRule }, idx) => {
                 const isOpen = expandedCh === ch.id;
                 const subjMeta = SUBJECT_META[subj];
@@ -960,9 +1054,12 @@ export function AuthScreen({
               {CHAPTERS.length} Chapters · {totalCount} Questions · Offline-Ready PWA
             </span>
           </div>
-          <nav aria-label="Footer navigation" className="flex items-center gap-5 font-medium">
+          <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-5 font-medium">
             <a href="#subjects" className="hover:text-[var(--ink)] transition">
               Subjects
+            </a>
+            <a href="#guide" className="hover:text-[var(--ink)] transition">
+              Hinglish Guide
             </a>
             <a href="#labs" className="hover:text-[var(--ink)] transition">
               Labs
