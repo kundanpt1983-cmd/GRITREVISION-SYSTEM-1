@@ -95,7 +95,7 @@ export function AdminView({
   const [defaultDailyGoal, setDefaultDailyGoal] = useState(adminConfig.defaultDailyGoal);
 
   // Weekly Challenge form state
-  const [chTitle, setChTitle] = useState(weeklyChallenge.title || 'Sunday Physical Chemistry Sprint');
+  const [chTitle, setChTitle] = useState(weeklyChallenge.title || 'Sunday Chemistry Sprint');
   const [chNote, setChNote] = useState(weeklyChallenge.note || '');
   const [chActive, setChActive] = useState(weeklyChallenge.active);
   const [chChapters, setChChapters] = useState<ChapterId[]>(
@@ -129,7 +129,7 @@ export function AdminView({
   }, [adminConfig]);
 
   useEffect(() => {
-    setChTitle(weeklyChallenge.title || 'Sunday Physical Chemistry Sprint');
+    setChTitle(weeklyChallenge.title || 'Sunday Chemistry Sprint');
     setChNote(weeklyChallenge.note || '');
     setChActive(weeklyChallenge.active);
     setChChapters(
@@ -298,7 +298,7 @@ export function AdminView({
   const handleExportStudentJson = () => {
     if (!selectedStudent || !inspected) return;
     const payload = {
-      app: 'GRIT Physical Chemistry CBT',
+      app: 'GRIT Chemistry CBT',
       exportedByAdmin: ADMIN_EMAIL,
       student: {
         uid: selectedStudent.uid,

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Atom,
   BarChart3,
   BookOpen,
   CalendarDays,
   Command,
   FlaskConical,
+  Layers,
   LayoutGrid,
   LineChart,
   Moon,
@@ -58,6 +60,8 @@ interface CommandPaletteProps {
   onStartAdaptive?: () => void;
   onStartStructured?: () => void;
   onOpenReagents?: () => void;
+  onOpenInorganicBoard?: () => void;
+  onOpenFlashcards?: () => void;
   onStartTestsDrill?: () => void;
   onStartNamedDrill?: () => void;
   onDrillQuestion?: (question: Question) => void;
@@ -84,6 +88,8 @@ export function CommandPalette({
   onStartAdaptive,
   onStartStructured,
   onOpenReagents,
+  onOpenInorganicBoard,
+  onOpenFlashcards,
   onStartTestsDrill,
   onStartNamedDrill,
   onDrillQuestion,
@@ -105,7 +111,9 @@ export function CommandPalette({
       ...(isAdmin
         ? [{ id: 'nav-admin', group: 'Navigate', label: 'Admin Console', hint: 'Cohort, MCQs, Weekly Challenge', icon: ShieldCheck, run: () => onNavigate('admin') }]
         : []),
-      { id: 'act-mock', group: 'Quick Practice', label: 'Build Custom Mock', hint: 'Pick chapters, numericals & timer', icon: SlidersHorizontal, run: onOpenMockBuilder },
+      { id: 'act-mock', group: 'Quick Practice', label: 'Build Custom Mock', hint: '1-click JEE presets, numericals & timer', icon: SlidersHorizontal, run: onOpenMockBuilder },
+      ...(onOpenInorganicBoard ? [{ id: 'act-inorg-board', group: 'Quick Practice', label: 'Inorganic Exception Switchboard', hint: 'Periodic, Bonding, d/f, Coordination & p-Block traps', icon: Atom, run: onOpenInorganicBoard }] : []),
+      ...(onOpenFlashcards ? [{ id: 'act-flashcards', group: 'Quick Practice', label: 'Red-Pen Flip Flashcards', hint: 'Active-recall flip mode across all 20 chapters', icon: Layers, run: onOpenFlashcards }] : []),
       ...(onStartAdaptive ? [{ id: 'act-adaptive', group: 'Quick Practice', label: 'Adaptive Difficulty Drill', hint: 'Level adjusts mid-test', icon: Activity, run: onStartAdaptive }] : []),
       ...(onStartStructured ? [{ id: 'act-ar', group: 'Quick Practice', label: 'Assertion–Reason & Match Drill', hint: '14 JEE/NEET structured items', icon: Sparkles, run: onStartStructured }] : []),
       ...(onOpenVoice ? [{ id: 'act-voice', group: 'Quick Practice', label: 'Voice Rapid-Fire Quiz', hint: 'Hands-free oral recall', icon: Mic, run: onOpenVoice }] : []),
@@ -138,6 +146,8 @@ export function CommandPalette({
     onStartAdaptive,
     onStartStructured,
     onOpenReagents,
+    onOpenInorganicBoard,
+    onOpenFlashcards,
     onStartTestsDrill,
     onStartNamedDrill,
     onOpenVoice,

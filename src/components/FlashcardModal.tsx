@@ -29,30 +29,53 @@ function shuffleList<T>(arr: T[]): T[] {
   return copy;
 }
 
+const KNOWN_STORAGE_KEY = 'grit_flashcards_known_v1';
+
+function loadKnownIds(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(KNOWN_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((x) => typeof x === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
 export function FlashcardModal({ open, onClose }: FlashcardModalProps) {
   const [branch, setBranch] = useState<BranchFilter>('all');
+  const [unmasteredOnly, setUnmasteredOnly] = useState(false);
   const [deckSeed, setDeckSeed] = useState(0);
   const [idx, setIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [knownIds, setKnownIds] = useState<Set<string>>(() => new Set());
+  const [knownIds, setKnownIds] = useState<Set<string>>(() => loadKnownIds());
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(KNOWN_STORAGE_KEY, JSON.stringify(Array.from(knownIds)));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [knownIds]);
 
   const deck = useMemo<Question[]>(() => {
     const pool = ALL_QUESTIONS.filter((q) => {
       if (!q.redPen || q.redPen.trim().length < 10) return false;
-      if (branch === 'all') return true;
-      return (CH_MAP[q.ch]?.subject ?? 'physical') === branch;
+      if (branch !== 'all' && (CH_MAP[q.ch]?.subject ?? 'physical') !== branch) return false;
+      if (unmasteredOnly && knownIds.has(q.id)) return false;
+      return true;
     });
     const ordered = deckSeed > 0 ? shuffleList(pool) : pool;
     return ordered.slice(0, 60);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branch, deckSeed]);
+  }, [branch, deckSeed, unmasteredOnly]);
 
   const card = deck[idx] ?? null;
 
   useEffect(() => {
     setIdx(0);
     setFlipped(false);
-  }, [branch, deckSeed]);
+  }, [branch, deckSeed, unmasteredOnly]);
 
   useEffect(() => {
     if (!open) return;
@@ -162,14 +185,36 @@ export function FlashcardModal({ open, onClose }: FlashcardModalProps) {
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setDeckSeed((s) => s + 1)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs font-semibold text-[var(--ink-2)] hover:border-[var(--ink)] transition cursor-pointer"
-          >
-            <Shuffle className="w-3.5 h-3.5" />
-            Shuffle
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setUnmasteredOnly((u) => !u)}
+              className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
+                unmasteredOnly
+                  ? 'border-[var(--sigt)] bg-[var(--selected)] text-[var(--sigt)]'
+                  : 'border-[var(--line)] text-[var(--ink-2)] hover:border-[var(--ink)]'
+              }`}
+            >
+              {unmasteredOnly ? 'Unmastered only: On' : 'Unmastered only'}
+            </button>
+            {knownIds.size > 0 && (
+              <button
+                type="button"
+                onClick={() => setKnownIds(new Set())}
+                className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--ink)] transition cursor-pointer"
+              >
+                Reset known ({knownIds.size})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setDeckSeed((s) => s + 1)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs font-semibold text-[var(--ink-2)] hover:border-[var(--ink)] transition cursor-pointer"
+            >
+              <Shuffle className="w-3.5 h-3.5" />
+              Shuffle
+            </button>
+          </div>
         </div>
 
         {/* Progress hairline */}

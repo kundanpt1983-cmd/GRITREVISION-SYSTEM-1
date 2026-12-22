@@ -30,8 +30,10 @@ import { BackupsView } from './components/BackupsView';
 import { BoxModal } from './components/BoxModal';
 import { CommandPalette } from './components/CommandPalette';
 import { CrunchPlannerModal } from './components/CrunchPlannerModal';
+import { FlashcardModal } from './components/FlashcardModal';
 import { FormulaSheetModal } from './components/FormulaSheetModal';
 import { HubView } from './components/HubView';
+import { InorganicSwitchboardModal } from './components/InorganicSwitchboardModal';
 import { InsightsView } from './components/InsightsView';
 import { MockBuilderModal } from './components/MockBuilderModal';
 import { NotebookLmModal } from './components/NotebookLmModal';
@@ -263,6 +265,8 @@ export default function App() {
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [formulaModalCh, setFormulaModalCh] = useState<ChapterId | null>(null);
   const [reagentsOpen, setReagentsOpen] = useState(false);
+  const [inorganicBoardOpen, setInorganicBoardOpen] = useState(false);
+  const [flashcardsOpen, setFlashcardsOpen] = useState(false);
   const [voiceQuizOpen, setVoiceQuizOpen] = useState(false);
   const [plannerOpen, setPlannerOpen] = useState(false);
   const [uiLang, setUiLang] = useState<UiLang>(() => loadUiLang());
@@ -2607,6 +2611,8 @@ export default function App() {
         onStartAdaptive={startAdaptiveSprint}
         onStartStructured={startStructuredDrill}
         onOpenReagents={() => setReagentsOpen(true)}
+        onOpenInorganicBoard={() => setInorganicBoardOpen(true)}
+        onOpenFlashcards={() => setFlashcardsOpen(true)}
         onStartTestsDrill={startTestsDrill}
         onStartNamedDrill={startNamedDrill}
         onOpenVoice={() => setVoiceQuizOpen(true)}
@@ -2643,6 +2649,21 @@ export default function App() {
           }
           startSession(`${reagent.formula} Reagent Drill`, 'reagent_drill', shuffleArray(matching), false);
         }}
+      />
+
+      <InorganicSwitchboardModal
+        open={inorganicBoardOpen}
+        onClose={() => setInorganicBoardOpen(false)}
+        uiLang={uiLang}
+        onPracticeChapter={(chId) => {
+          setInorganicBoardOpen(false);
+          startChapter(chId);
+        }}
+      />
+
+      <FlashcardModal
+        open={flashcardsOpen}
+        onClose={() => setFlashcardsOpen(false)}
       />
 
       <VoiceQuizModal

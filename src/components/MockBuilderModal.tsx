@@ -1,7 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Play, Printer, X } from 'lucide-react';
-import { CHAPTERS } from '../data/questionBank';
-import type { ChapterId, Question, QuestionFilter } from '../types/grit';
+import { Play, Printer, Sparkles, X } from 'lucide-react';
+import {
+  CHAPTERS,
+  INORGANIC_CHAPTERS,
+  ORGANIC_CHAPTERS,
+  PHYSICAL_CHAPTERS,
+} from '../data/questionBank';
+import type { ChapterId, Question, QuestionFilter, SubjectId } from '../types/grit';
 import { selectMockQuestions } from '../utils/examLogic';
 import { shuffleArray } from '../utils/gritLogic';
 import { ChemText } from './ChemText';
@@ -13,18 +18,114 @@ interface MockBuilderModalProps {
   onStartMock: (title: string, questions: Question[], timeLimitSec: number, blind: boolean) => void;
 }
 
+interface MockPreset {
+  id: string;
+  label: string;
+  title: string;
+  chapters: ChapterId[];
+  style: QuestionFilter | 'numeric';
+  count: number;
+  timeMin: number;
+  blind: boolean;
+}
+
+const ALL_CH_IDS = CHAPTERS.map((c) => c.id);
+const PHY_CH_IDS = PHYSICAL_CHAPTERS.map((c) => c.id);
+const INO_CH_IDS = INORGANIC_CHAPTERS.map((c) => c.id);
+const ORG_CH_IDS = ORGANIC_CHAPTERS.map((c) => c.id);
+
+const MOCK_PRESETS: MockPreset[] = [
+  {
+    id: 'jee-main',
+    label: 'JEE Main · 25 Qs',
+    title: 'JEE Main Chemistry Mock (25 Qs)',
+    chapters: ALL_CH_IDS,
+    style: 'all',
+    count: 25,
+    timeMin: 45,
+    blind: true,
+  },
+  {
+    id: 'rapid-30',
+    label: 'Rapid 1-Liners · 30 Qs',
+    title: 'Full Syllabus Rapid 1-Liners',
+    chapters: ALL_CH_IDS,
+    style: 'rapid',
+    count: 30,
+    timeMin: 30,
+    blind: true,
+  },
+  {
+    id: 'nta-traps',
+    label: 'NTA Traps · 20 Qs',
+    title: 'NTA Trap Boss Mock',
+    chapters: ALL_CH_IDS,
+    style: 'nta',
+    count: 20,
+    timeMin: 30,
+    blind: true,
+  },
+  {
+    id: 'physical',
+    label: 'Physical · 20 Qs',
+    title: 'Physical Chemistry Mock',
+    chapters: PHY_CH_IDS,
+    style: 'all',
+    count: 20,
+    timeMin: 35,
+    blind: true,
+  },
+  {
+    id: 'inorganic',
+    label: 'Inorganic · 20 Qs',
+    title: 'Inorganic Chemistry Mock',
+    chapters: INO_CH_IDS,
+    style: 'all',
+    count: 20,
+    timeMin: 25,
+    blind: true,
+  },
+  {
+    id: 'organic',
+    label: 'Organic · 25 Qs',
+    title: 'Organic Chemistry Mock',
+    chapters: ORG_CH_IDS,
+    style: 'all',
+    count: 25,
+    timeMin: 35,
+    blind: true,
+  },
+  {
+    id: 'numeric',
+    label: 'Numericals · 10 Qs',
+    title: 'Integer Numerical Drill',
+    chapters: ALL_CH_IDS,
+    style: 'numeric',
+    count: 10,
+    timeMin: 25,
+    blind: true,
+  },
+];
+
+const SUBJECT_BADGE: Record<SubjectId, string> = {
+  physical: 'P',
+  inorganic: 'I',
+  organic: 'O',
+};
+
 export function MockBuilderModal({
   open,
   questionPool,
   onClose,
   onStartMock,
 }: MockBuilderModalProps) {
-  const [title, setTitle] = useState('Custom Physical Chemistry Mock');
-  const [selectedChs, setSelectedChs] = useState<ChapterId[]>(CHAPTERS.map((c) => c.id));
+  const [title, setTitle] = useState('JEE Main Chemistry Mock (25 Qs)');
+  const [selectedChs, setSelectedChs] = useState<ChapterId[]>(ALL_CH_IDS);
   const [styleFilter, setStyleFilter] = useState<QuestionFilter | 'numeric'>('all');
-  const [count, setCount] = useState(20);
-  const [timeMin, setTimeMin] = useState(15);
+  const [count, setCount] = useState(25);
+  const [timeMin, setTimeMin] = useState(45);
   const [blind, setBlind] = useState(true);
+  const [activePreset, setActivePreset] = useState<string | null>('jee-main');
   const [printPreview, setPrintPreview] = useState<Question[] | null>(null);
 
   const available = useMemo(
@@ -34,7 +135,18 @@ export function MockBuilderModal({
 
   if (!open) return null;
 
+  const applyPreset = (p: MockPreset) => {
+    setActivePreset(p.id);
+    setTitle(p.title);
+    setSelectedChs(p.chapters);
+    setStyleFilter(p.style);
+    setCount(p.count);
+    setTimeMin(p.timeMin);
+    setBlind(p.blind);
+  };
+
   const toggleChapter = (chId: ChapterId) => {
+    setActivePreset(null);
     setSelectedChs((prev) =>
       prev.includes(chId)
         ? prev.length > 1
@@ -73,7 +185,7 @@ export function MockBuilderModal({
               Custom Mock Test Builder
             </h2>
             <p className="text-xs text-[var(--muted)] mt-0.5">
-              Pick chapters, question type (including integer numericals), count, timer, or print a paper PDF.
+              Start a 1-click JEE preset or pick any mix across all 20 Physical, Inorganic &amp; Organic chapters.
             </p>
           </div>
           <button
@@ -87,45 +199,114 @@ export function MockBuilderModal({
         </div>
 
         <div className="space-y-4">
+          {/* 1-Click Presets */}
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <Sparkles className="w-3.5 h-3.5 text-[var(--chem)]" />
+              1-Click Presets
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {MOCK_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => applyPreset(p)}
+                  className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
+                    activePreset === p.id
+                      ? 'border-[var(--chem)] bg-[var(--chem)] text-white'
+                      : 'border-[var(--line)] bg-[var(--paper)] text-[var(--ink-2)] hover:border-[var(--ink)]'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <label className="block space-y-1">
             <span className="text-xs font-medium text-[var(--ink-2)]">Mock Test Title</span>
             <input
               type="text"
               maxLength={80}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setActivePreset(null);
+                setTitle(e.target.value);
+              }}
               className="w-full h-10 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)]"
             />
           </label>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-medium text-[var(--ink-2)]">
                 Chapters ({selectedChs.length}/{CHAPTERS.length})
               </span>
-              <button
-                type="button"
-                onClick={() => setSelectedChs(CHAPTERS.map((c) => c.id))}
-                className="text-[11px] font-medium text-[var(--sigt)] hover:underline cursor-pointer"
-              >
-                Select all
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePreset(null);
+                    setSelectedChs(ALL_CH_IDS);
+                  }}
+                  className="text-[var(--sigt)] hover:underline cursor-pointer"
+                >
+                  All ({ALL_CH_IDS.length})
+                </button>
+                <span className="text-[var(--line)]">·</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePreset(null);
+                    setSelectedChs(PHY_CH_IDS);
+                  }}
+                  className="text-[var(--ink-2)] hover:text-[var(--ink)] hover:underline cursor-pointer"
+                >
+                  Physical ({PHY_CH_IDS.length})
+                </button>
+                <span className="text-[var(--line)]">·</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePreset(null);
+                    setSelectedChs(INO_CH_IDS);
+                  }}
+                  className="text-[var(--ink-2)] hover:text-[var(--ink)] hover:underline cursor-pointer"
+                >
+                  Inorganic ({INO_CH_IDS.length})
+                </button>
+                <span className="text-[var(--line)]">·</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePreset(null);
+                    setSelectedChs(ORG_CH_IDS);
+                  }}
+                  className="text-[var(--ink-2)] hover:text-[var(--ink)] hover:underline cursor-pointer"
+                >
+                  Organic ({ORG_CH_IDS.length})
+                </button>
+              </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-1">
               {CHAPTERS.map((ch) => {
                 const active = selectedChs.includes(ch.id);
+                const subj = (ch.subject ?? 'physical') as SubjectId;
                 return (
                   <button
                     key={ch.id}
                     type="button"
                     onClick={() => toggleChapter(ch.id)}
-                    className={`text-left px-3 py-2 rounded-lg border text-xs font-medium transition cursor-pointer ${
+                    className={`flex items-center justify-between gap-2 text-left px-3 py-2 rounded-lg border text-xs font-medium transition cursor-pointer ${
                       active
                         ? 'border-[var(--ink)] bg-[var(--selected)] text-[var(--ink)]'
                         : 'border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)]'
                     }`}
                   >
-                    {ch.name}
+                    <span className="truncate">{ch.name}</span>
+                    <span className="shrink-0 w-4 h-4 rounded text-[9px] font-mono font-bold flex items-center justify-center border border-[var(--line)] bg-[var(--surface)] text-[var(--muted)]">
+                      {SUBJECT_BADGE[subj]}
+                    </span>
                   </button>
                 );
               })}

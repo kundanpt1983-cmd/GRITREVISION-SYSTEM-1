@@ -78,7 +78,7 @@ export function BackupsView({
 
   const exportJson = (data: StudentProgress, fileName: string) => {
     const payload = {
-      app: 'GRIT Physical Chemistry CBT',
+      app: 'GRIT Chemistry CBT',
       exportedAt: new Date().toISOString(),
       progress: data,
     };
