@@ -282,7 +282,7 @@ export function VoiceQuizModal({
               {chosen !== null && (
                 <div className="rounded-xl border border-[var(--line)] bg-[var(--sidebar)]/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="text-xs text-[var(--ink-2)] leading-relaxed">
-                    <strong className="text-[var(--ink)]">Rule:</strong> {current.redPen}
+                    <strong className="text-[var(--ink)]">Rule:</strong> <ChemText text={current.redPen} />
                   </div>
                   <button
                     type="button"

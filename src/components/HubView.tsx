@@ -1,25 +1,35 @@
 import { useState } from 'react';
 import {
   Activity,
+  ArrowRight,
+  ArrowUpDown,
   ArrowUpRight,
   Atom,
   BarChart3,
   Beaker,
   BookOpen,
+  Calculator,
   CalendarClock,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
   Clock,
   FileText,
   Flame,
   FlaskConical,
+  Keyboard,
   Layers,
   ListChecks,
+  Map as MapIcon,
   Megaphone,
   Mic,
   Network,
+  Palette,
   Pin,
   Play,
+  Printer,
   RotateCcw,
   Share2,
   ShieldAlert,
@@ -31,6 +41,7 @@ import {
   TestTube2,
   Trash2,
   Trophy,
+  Wrench,
   Zap,
 } from 'lucide-react';
 import {
@@ -50,7 +61,9 @@ import type {
   ChapterId,
   ExamMode,
   QuestionFilter,
+  SprintRecord,
   StudentDetails,
+  StudentNote,
   StudentPreferences,
   StudentProgress,
   StudentStats,
@@ -60,6 +73,7 @@ import type {
   UiLang,
   WeeklyChallenge,
 } from '../types/grit';
+import { pickNextBestAction } from '../utils/activeRecallLogic';
 import { isChallengeValid } from '../utils/examLogic';
 import { formatTimeMMSS, MAX_SAFE_MARKS } from '../utils/gritLogic';
 import { getEffectiveStreak, getExamCountdownDays } from '../utils/profileLogic';
@@ -69,7 +83,9 @@ import {
   UI_COPY,
   type PinnableToolId,
 } from '../utils/upgradeLogic';
+import { computeDailyMissionsAndXp } from '../utils/errorLogLogic';
 import { ChapterKnowledgeMap } from './ChapterKnowledgeMap';
+import { DailyMissionsPanel } from './DailyMissionsPanel';
 import { FlashcardModal } from './FlashcardModal';
 import { HolographicCard } from './HolographicCard';
 import { InorganicSwitchboardModal } from './InorganicSwitchboardModal';
@@ -89,7 +105,10 @@ interface HubViewProps {
   onChangeFilter: (f: QuestionFilter) => void;
   onChangeExamMode: (m: ExamMode) => void;
   onToggleAutoNext: () => void;
+  adaptiveSprints?: boolean;
+  onToggleAdaptiveSprints?: () => void;
   onStartChapter: (chapterId: ChapterId) => void;
+  onStartChapterAdaptive?: (chapterId: ChapterId) => void;
   onOpenBoxes: (chapterId: ChapterId) => void;
   onOpenRedPen: (chapterId?: ChapterId) => void;
   onStartDue: () => void;
@@ -121,6 +140,18 @@ interface HubViewProps {
   onStartTestsDrill?: () => void;
   onStartNamedDrill?: () => void;
   onOpenReagents?: () => void;
+  onOpenPhysicalBoard?: () => void;
+  onOpenConversionRoadmap?: () => void;
+  onOpenNtaPaper?: () => void;
+  onOpenLast48?: () => void;
+  onOpenOrderingLab?: () => void;
+  onOpenColorLab?: () => void;
+  onOpenWrongNotesCards?: () => void;
+  onOpenShortcuts?: () => void;
+  onPrintChapter?: (chId: ChapterId) => void;
+  onShareWeeklyReport?: () => void;
+  notes?: Record<string, StudentNote>;
+  sprints?: SprintRecord[];
   uiLang?: UiLang;
   isAdmin?: boolean;
 }
@@ -139,7 +170,10 @@ export function HubView({
   onChangeFilter,
   onChangeExamMode,
   onToggleAutoNext,
+  adaptiveSprints = false,
+  onToggleAdaptiveSprints,
   onStartChapter,
+  onStartChapterAdaptive,
   onOpenBoxes,
   onOpenRedPen,
   onStartDue,
@@ -171,6 +205,18 @@ export function HubView({
   onStartTestsDrill,
   onStartNamedDrill,
   onOpenReagents,
+  onOpenPhysicalBoard,
+  onOpenConversionRoadmap,
+  onOpenNtaPaper,
+  onOpenLast48,
+  onOpenOrderingLab,
+  onOpenColorLab,
+  onOpenWrongNotesCards,
+  onOpenShortcuts,
+  onPrintChapter,
+  onShareWeeklyReport,
+  notes = {},
+  sprints = [],
   uiLang = 'en',
   isAdmin = false,
 }: HubViewProps) {
@@ -178,9 +224,30 @@ export function HubView({
   const [showGuide, setShowGuide] = useState(false);
   const [showInorganicBoard, setShowInorganicBoard] = useState(false);
   const [showFlashcards, setShowFlashcards] = useState(false);
+  const [flashcardInitialDeck, setFlashcardInitialDeck] = useState<'redpen' | 'wrong_notes'>('redpen');
+  const [quickToolsOpen, setQuickToolsOpen] = useState(false);
   const [editingPins, setEditingPins] = useState(false);
   const [subjectFilter, setSubjectFilter] = useState<'all' | SubjectId>('all');
   const [pinned, setPinned] = useState<PinnableToolId[]>(() => loadPinnedTools());
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem('grit_collapsed_sections_v1');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const toggleSection = (key: string) => {
+    setCollapsed((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem('grit_collapsed_sections_v1', JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  };
   const copy = UI_COPY[uiLang];
   const totalQ = ALL_QUESTIONS.length + extraQuestionsCount;
   const masterPct = Math.round((stats.masteredCount / Math.max(1, totalQ)) * 100);
@@ -215,12 +282,58 @@ export function HubView({
       : CHAPTERS.filter((ch) => (ch.subject ?? 'physical') === subjectFilter);
 
   const effStreak = getEffectiveStreak(streak);
+  const missionsSummary = computeDailyMissionsAndXp({
+    streak: { ...streak, ...effStreak },
+    stats,
+    sprints,
+    dailyGoal: studentDetails.dailyGoal,
+  });
   const dailyPct = Math.min(100, Math.round((effStreak.todayCount / Math.max(5, studentDetails.dailyGoal)) * 100));
   const countdown = getExamCountdownDays(studentDetails.examDate);
   const greetingName = studentDetails.nickname.trim() || studentName;
   const streakAtRisk = effStreak.current > 0 && effStreak.todayCount < studentDetails.dailyGoal;
   const remainingForStreak = Math.max(0, studentDetails.dailyGoal - effStreak.todayCount);
   const showChallenge = Boolean(weeklyChallenge && isChallengeValid(weeklyChallenge) && onStartWeeklyChallenge);
+  const nextAction = pickNextBestAction({
+    progress,
+    stats,
+    streak: { ...streak, ...effStreak },
+    dailyGoal: studentDetails.dailyGoal,
+    warmupDoneToday,
+    daysLeft: countdown,
+  });
+  const handleRunNextAction = () => {
+    if (nextAction.id === 'last_48') onOpenLast48?.();
+    else if (nextAction.id === 'streak_protect') {
+      if (warmupDoneToday && stats.dueCount > 0) onStartDue();
+      else onStartWarmup?.();
+    } else if (nextAction.id === 'weak_bank') onStartWeak();
+    else if (nextAction.id === 'due_today') onStartDue();
+    else if (nextAction.id === 'warmup') onStartWarmup?.();
+    else if (nextAction.id === 'lowest_chapter' && nextAction.chapterId) onStartChapter(nextAction.chapterId);
+    else if (nextAction.id === 'nta_paper') onOpenNtaPaper?.();
+    else onStartWarmup?.();
+  };
+  const nextToneClass =
+    nextAction.tone === 'err'
+      ? 'border-[var(--err-border)]/45 bg-[var(--err-tint)]/35'
+      : nextAction.tone === 'amber'
+      ? 'border-[#d97706]/45 bg-[#fffbeb] dark:bg-[#451a03]/30'
+      : nextAction.tone === 'chem'
+      ? 'border-[var(--chem)]/45 bg-[var(--surface)]'
+      : nextAction.tone === 'ok'
+      ? 'border-[var(--ok-border)]/45 bg-[var(--ok-tint)]/35'
+      : 'border-[var(--sigt)]/45 bg-[var(--surface)]';
+  const nextBadgeClass =
+    nextAction.tone === 'err'
+      ? 'text-[var(--err-text)]'
+      : nextAction.tone === 'amber'
+      ? 'text-[#92400e] dark:text-[#fde68a]'
+      : nextAction.tone === 'chem'
+      ? 'text-[var(--chem)]'
+      : nextAction.tone === 'ok'
+      ? 'text-[var(--ok-text)]'
+      : 'text-[var(--sigt)]';
 
   const syncLabel = !isSignedIn
     ? 'Local browser only'
@@ -268,11 +381,9 @@ export function HubView({
       {/* Compact Header & Mastery Strip */}
       <section className="grid gap-6 lg:grid-cols-12 items-end pb-6 border-b border-[var(--line)]">
         <div className="lg:col-span-7 space-y-2">
-          <div className="text-xs font-mono text-[var(--muted)] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <div className="text-xs font-mono text-[var(--muted)] flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span>{greetingName}</span>
-            <span aria-hidden="true">·</span>
-            <span>{syncLabel}</span>
-            <span aria-hidden="true">·</span>
+            <span className="text-[var(--ink-2)]">{syncLabel}</span>
             <button
               type="button"
               onClick={onOpenBackups}
@@ -280,7 +391,6 @@ export function HubView({
             >
               Backups
             </button>
-            <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={onOpenProfile}
@@ -288,7 +398,6 @@ export function HubView({
             >
               Goals
             </button>
-            <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={() => setShowGuide(true)}
@@ -297,17 +406,34 @@ export function HubView({
               <Play className="w-3 h-3 fill-current" />
               Guide (Hinglish)
             </button>
+            {onShareWeeklyReport && (
+              <button
+                type="button"
+                onClick={onShareWeeklyReport}
+                className="text-[var(--ink-2)] hover:text-[var(--ink)] hover:underline cursor-pointer"
+              >
+                Weekly Report
+              </button>
+            )}
+            {onOpenShortcuts && (
+              <button
+                type="button"
+                onClick={onOpenShortcuts}
+                title="Keyboard shortcuts (?)"
+                className="inline-flex items-center gap-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer whitespace-nowrap"
+              >
+                <Keyboard className="w-3 h-3" />
+                Keys (?)
+              </button>
+            )}
             {isAdmin && onOpenAdmin && (
-              <>
-                <span aria-hidden="true">·</span>
-                <button
-                  type="button"
-                  onClick={onOpenAdmin}
-                  className="text-[var(--chem)] hover:underline cursor-pointer"
-                >
-                  Admin
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="text-[var(--chem)] hover:underline cursor-pointer"
+              >
+                Admin
+              </button>
             )}
           </div>
           <h1 className="font-serif-editorial text-3xl sm:text-4xl font-medium tracking-tight text-[var(--ink)]">
@@ -318,7 +444,7 @@ export function HubView({
           </p>
         </div>
 
-        <div className="lg:col-span-5 grid grid-cols-2 gap-4">
+        <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-[0.82fr_1.18fr] gap-3 sm:gap-4">
           <HolographicCard className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-2 hover:border-[var(--sigt)]/45">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-xs font-medium text-[var(--muted)]">Mastery</span>
@@ -359,10 +485,58 @@ export function HubView({
                 style={{ width: `${marksPct}%` }}
               />
             </div>
-            <div className="font-mono text-[10px] text-[var(--muted)] tabular-nums">
-              Phy {physicalMarks}/28 · Inorg {inorganicMarks}/20 · Org {organicMarks}/32
+            <div className="font-mono text-[10px] text-[var(--muted)] tabular-nums flex flex-wrap gap-x-2 gap-y-0.5">
+              <span className="whitespace-nowrap">Phy {physicalMarks}/{PHYSICAL_CHAPTERS.length * 4}</span>
+              <span className="whitespace-nowrap">Inorg {inorganicMarks}/{INORGANIC_CHAPTERS.length * 4}</span>
+              <span className="whitespace-nowrap">Org {organicMarks}/{ORGANIC_CHAPTERS.length * 4}</span>
             </div>
           </HolographicCard>
+        </div>
+      </section>
+
+      {/* Smart Next-Best-Action Hero Card */}
+      <section
+        data-testid="next-best-action-card"
+        className={`rounded-2xl border px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 anim-view-enter ${nextToneClass}`}
+      >
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-bold tracking-wide uppercase">
+            <span className={nextBadgeClass}>{nextAction.badge}</span>
+            {nextAction.metric && (
+              <>
+                <span className="text-[var(--muted)]" aria-hidden="true">·</span>
+                <span className="text-[var(--muted)] tabular-nums">{nextAction.metric}</span>
+              </>
+            )}
+          </div>
+          <h2 className="font-serif-editorial text-xl sm:text-2xl font-medium text-[var(--ink)] leading-snug">
+            {nextAction.title}
+          </h2>
+          <p className="text-xs sm:text-sm text-[var(--ink-2)] max-w-2xl leading-relaxed">
+            {nextAction.description}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+          {onOpenLast48 && (
+            <button
+              type="button"
+              data-testid="btn-last-48"
+              onClick={onOpenLast48}
+              className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-xs font-semibold text-[var(--ink)] hover:border-[var(--err-border)] cursor-pointer whitespace-nowrap"
+            >
+              <Clock className="w-3.5 h-3.5 text-[var(--err-text)]" />
+              Last 48 Hrs
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleRunNextAction}
+            className="btn-tactile inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--ink)] text-[var(--paper)] text-xs font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap"
+          >
+            {nextAction.ctaLabel}
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
         </div>
       </section>
 
@@ -501,19 +675,26 @@ export function HubView({
         return (
           <section aria-label="Pinned workspace tools" className="space-y-2.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-mono uppercase tracking-wider text-[var(--muted)] inline-flex items-center gap-1.5">
-                <Pin className="w-3 h-3" />
-                Pinned Tools
-              </span>
               <button
                 type="button"
-                onClick={() => setEditingPins((e) => !e)}
-                className="font-medium text-[var(--sigt)] hover:underline cursor-pointer"
+                onClick={() => toggleSection('pins')}
+                className="font-mono uppercase tracking-wider text-[var(--muted)] hover:text-[var(--ink)] inline-flex items-center gap-1.5 cursor-pointer"
               >
-                {editingPins ? 'Done' : 'Customize Pins'}
+                <Pin className="w-3 h-3" />
+                Pinned Tools
+                {collapsed.pins ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
               </button>
+              {!collapsed.pins && (
+                <button
+                  type="button"
+                  onClick={() => setEditingPins((e) => !e)}
+                  className="font-medium text-[var(--sigt)] hover:underline cursor-pointer"
+                >
+                  {editingPins ? 'Done' : 'Customize Pins'}
+                </button>
+              )}
             </div>
-            {editingPins && (
+            {!collapsed.pins && editingPins && (
               <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 flex flex-wrap gap-2 anim-view-enter">
                 {allTools.map((t) => {
                   const active = pinned.includes(t.id);
@@ -535,6 +716,7 @@ export function HubView({
                 })}
               </div>
             )}
+            {!collapsed.pins && (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {shown.map((t) => {
                 const Icon = t.icon;
@@ -557,9 +739,30 @@ export function HubView({
                 );
               })}
             </div>
+            )}
           </section>
         );
       })()}
+
+      {/* Collapsible Daily Missions & Weekly XP Panel */}
+      <section className="space-y-2">
+        <button
+          type="button"
+          onClick={() => toggleSection('missions')}
+          className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)] hover:text-[var(--ink)] inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <Trophy className="w-3 h-3 text-[var(--accent-warm)]" />
+          Daily Missions &amp; Weekly XP ({missionsSummary.weeklyXp} XP)
+          {collapsed.missions ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+        </button>
+        {!collapsed.missions && (
+          <DailyMissionsPanel
+            summary={missionsSummary}
+            onStartDailyWarmup={() => onStartWarmup?.()}
+            hideTitle
+          />
+        )}
+      </section>
 
       {/* Quick-Resume Interrupted Sprint Banner */}
       {savedSession && onResumeSession && onDiscardSession && (
@@ -749,46 +952,217 @@ export function HubView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowInorganicBoard(true)}
-              className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--chem)] transition cursor-pointer"
-            >
-              <Atom className="w-3.5 h-3.5 text-[var(--chem)]" />
-              Inorganic Switchboard
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowFlashcards(true)}
-              className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)] transition cursor-pointer"
-            >
-              <Layers className="w-3.5 h-3.5 text-[var(--ink-2)]" />
-              Red-Pen Flashcards
-            </button>
-            {onOpenMockBuilder && (
+            {onOpenNtaPaper && (
               <button
                 type="button"
-                onClick={onOpenMockBuilder}
-                className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--chem)]/45 bg-[var(--surface)] text-[var(--chem)] hover:border-[var(--chem)] transition cursor-pointer"
+                data-testid="btn-nta-paper"
+                onClick={onOpenNtaPaper}
+                className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--ink)] text-[var(--paper)] hover:opacity-90 transition cursor-pointer"
               >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                Build Custom Mock
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                NTA Paper (100M)
               </button>
             )}
             <button
               type="button"
-              onClick={onToggleAutoNext}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-                preferences.autoNext
-                  ? 'border-[var(--ink)] bg-[var(--selected)] text-[var(--ink)]'
-                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--muted)]'
+              onClick={() => setQuickToolsOpen((o) => !o)}
+              data-testid="btn-quick-tools-drawer"
+              aria-expanded={quickToolsOpen}
+              className={`btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                quickToolsOpen
+                  ? 'border-[var(--sigt)] bg-[var(--selected)] text-[var(--ink)]'
+                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)]'
               }`}
             >
-              <Zap className="w-3.5 h-3.5" />
-              Auto-Next: {preferences.autoNext ? 'On' : 'Off'}
+              <Wrench className="w-3.5 h-3.5 text-[var(--chem)]" />
+              Quick Tools
+              {quickToolsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
           </div>
         </div>
+
+        {/* Compact Collapsible Quick Tools Drawer */}
+        {quickToolsOpen && (
+          <div
+            data-testid="quick-tools-drawer"
+            className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-4 anim-view-enter"
+          >
+            <div className="space-y-2">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--muted)]">
+                Switchboards &amp; Revision Labs
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {onOpenLast48 && (
+                  <button
+                    type="button"
+                    onClick={onOpenLast48}
+                    className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--err-border)]/45 bg-[var(--paper)] text-[var(--err-text)] hover:border-[var(--err-border)] cursor-pointer"
+                  >
+                    <Clock className="w-3.5 h-3.5" />
+                    Last-48-Hrs Bundle
+                  </button>
+                )}
+                {onOpenOrderingLab && (
+                  <button
+                    type="button"
+                    onClick={onOpenOrderingLab}
+                    className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--sigt)]/45 bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--sigt)] cursor-pointer"
+                  >
+                    <ArrowUpDown className="w-3.5 h-3.5 text-[var(--sigt)]" />
+                    Ordering Puzzles (14)
+                  </button>
+                )}
+                {onOpenColorLab && (
+                  <button
+                    type="button"
+                    onClick={onOpenColorLab}
+                    className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--chem)]/45 bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--chem)] cursor-pointer"
+                  >
+                    <Palette className="w-3.5 h-3.5 text-[var(--chem)]" />
+                    Color &amp; Flame Lab (22)
+                  </button>
+                )}
+                {onOpenPhysicalBoard && (
+                  <button
+                    type="button"
+                    data-testid="btn-physical-switchboard"
+                    onClick={onOpenPhysicalBoard}
+                    className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--chem)] cursor-pointer"
+                  >
+                    <Calculator className="w-3.5 h-3.5 text-[var(--chem)]" />
+                    Physical Switchboard
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowInorganicBoard(true)}
+                  className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--chem)] cursor-pointer"
+                >
+                  <Atom className="w-3.5 h-3.5 text-[var(--chem)]" />
+                  Inorganic Switchboard
+                </button>
+                {onOpenReagents && (
+                  <button
+                    type="button"
+                    onClick={onOpenReagents}
+                    data-testid="btn-reagent-switchboard"
+                    className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--ok-border)] cursor-pointer"
+                  >
+                    <FlaskConical className="w-3.5 h-3.5 text-[var(--ok-border)]" />
+                    Reagent Switchboard
+                  </button>
+                )}
+                {onOpenConversionRoadmap && (
+                  <button
+                    type="button"
+                    data-testid="btn-conversion-roadmap"
+                    onClick={onOpenConversionRoadmap}
+                    className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--sigt)] cursor-pointer"
+                  >
+                    <MapIcon className="w-3.5 h-3.5 text-[var(--sigt)]" />
+                    Conversion Map
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFlashcardInitialDeck('redpen');
+                    setShowFlashcards(true);
+                  }}
+                  className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer"
+                >
+                  <Layers className="w-3.5 h-3.5 text-[var(--ink-2)]" />
+                  Red-Pen Flashcards
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onOpenWrongNotesCards) onOpenWrongNotesCards();
+                    else {
+                      setFlashcardInitialDeck('wrong_notes');
+                      setShowFlashcards(true);
+                    }
+                  }}
+                  className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--sigt)]/45 bg-[var(--paper)] text-[var(--sigt)] hover:border-[var(--sigt)] cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  My Wrong Notes Cards
+                </button>
+                {onOpenMockBuilder && (
+                  <button
+                    type="button"
+                    onClick={onOpenMockBuilder}
+                    className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--chem)]/45 bg-[var(--paper)] text-[var(--chem)] hover:border-[var(--chem)] cursor-pointer"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    Build Custom Mock
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--muted)] mr-1">
+                  Organic Drills:
+                </span>
+                {onStartTestsDrill && (
+                  <button
+                    type="button"
+                    onClick={onStartTestsDrill}
+                    data-testid="btn-tests-sprint"
+                    className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--chem)]/45 bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--chem)] cursor-pointer"
+                  >
+                    <TestTube2 className="w-3.5 h-3.5 text-[var(--chem)]" />
+                    All Tests ({testsDrillCount})
+                  </button>
+                )}
+                {onStartNamedDrill && (
+                  <button
+                    type="button"
+                    onClick={onStartNamedDrill}
+                    data-testid="btn-named-sprint"
+                    className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--sigt)]/45 bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--sigt)] cursor-pointer"
+                  >
+                    <Beaker className="w-3.5 h-3.5 text-[var(--sigt)]" />
+                    Named Reactions ({namedDrillCount})
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onToggleAutoNext}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                    preferences.autoNext
+                      ? 'border-[var(--ink)] bg-[var(--selected)] text-[var(--ink)]'
+                      : 'border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]'
+                  }`}
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  Auto-Next: {preferences.autoNext ? 'On' : 'Off'}
+                </button>
+                {onToggleAdaptiveSprints && (
+                  <button
+                    type="button"
+                    data-testid="toggle-adaptive-sprints"
+                    aria-pressed={adaptiveSprints}
+                    onClick={onToggleAdaptiveSprints}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                      adaptiveSprints
+                        ? 'border-[var(--chem)] bg-[var(--rev-tint)] text-[var(--chem)]'
+                        : 'border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    <Activity className="w-3.5 h-3.5" />
+                    Adaptive: {adaptiveSprints ? 'On' : 'Off'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <button
@@ -851,56 +1225,6 @@ export function HubView({
             <div className="text-xs text-[var(--muted)]">Full-syllabus timed sprint</div>
           </button>
         </div>
-
-        {(onStartTestsDrill || onStartNamedDrill || onOpenReagents) && (
-          <div className="flex flex-wrap items-center gap-2 pt-0.5">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--muted)] mr-1">
-              Organic Drills:
-            </span>
-            {onStartTestsDrill && (
-              <button
-                type="button"
-                onClick={onStartTestsDrill}
-                data-testid="btn-tests-sprint"
-                className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--chem)]/45 bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--chem)] hover:text-[var(--chem)] cursor-pointer"
-              >
-                <TestTube2 className="w-3.5 h-3.5 text-[var(--chem)]" />
-                All Tests Sprint
-                <span className="font-mono text-[10px] text-[var(--muted)] tabular-nums">
-                  {testsDrillCount}
-                </span>
-              </button>
-            )}
-            {onStartNamedDrill && (
-              <button
-                type="button"
-                onClick={onStartNamedDrill}
-                data-testid="btn-named-sprint"
-                className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--sigt)]/45 bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--sigt)] hover:text-[var(--sigt)] cursor-pointer"
-              >
-                <Beaker className="w-3.5 h-3.5 text-[var(--sigt)]" />
-                Named Reactions Sprint
-                <span className="font-mono text-[10px] text-[var(--muted)] tabular-nums">
-                  {namedDrillCount}
-                </span>
-              </button>
-            )}
-            {onOpenReagents && (
-              <button
-                type="button"
-                onClick={onOpenReagents}
-                data-testid="btn-reagent-switchboard"
-                className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)] cursor-pointer"
-              >
-                <FlaskConical className="w-3.5 h-3.5 text-[var(--ok-border)]" />
-                Reagent Switchboard
-                <span className="font-mono text-[10px] text-[var(--muted)] tabular-nums">
-                  16
-                </span>
-              </button>
-            )}
-          </div>
-        )}
       </section>
 
       {/* Flat Hairline-Divided Chapter List */}
@@ -1057,6 +1381,17 @@ export function HubView({
                       Formula
                     </button>
                   )}
+                  {onPrintChapter && (
+                    <button
+                      type="button"
+                      onClick={() => onPrintChapter(ch.id)}
+                      title={`Print PDF revision sheet for ${ch.short}`}
+                      aria-label={`Print PDF revision sheet for ${ch.short}`}
+                      className="btn-tactile inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onOpenBoxes(ch.id)}
@@ -1073,13 +1408,25 @@ export function HubView({
                     <BookOpen className="w-3.5 h-3.5" />
                     Red-Pen
                   </button>
+                  {onStartChapterAdaptive && (
+                    <button
+                      type="button"
+                      data-testid={`btn-adaptive-${ch.id}`}
+                      onClick={() => onStartChapterAdaptive(ch.id)}
+                      title={`Run all ${qs.length} questions of ${ch.short} in live Adaptive mode`}
+                      className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--chem)]/50 bg-[var(--surface)] text-[var(--chem)] hover:bg-[var(--rev-tint)] hover:border-[var(--chem)] cursor-pointer"
+                    >
+                      <Activity className="w-3.5 h-3.5" />
+                      Adaptive
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onStartChapter(ch.id)}
                     className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--ink)] text-[var(--paper)] hover:opacity-90 cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5" />
-                    Sprint
+                    {adaptiveSprints ? 'Sprint (A)' : 'Sprint'}
                   </button>
                 </div>
               </div>
@@ -1120,6 +1467,9 @@ export function HubView({
 
       <FlashcardModal
         open={showFlashcards}
+        progress={progress}
+        notes={notes}
+        initialDeck={flashcardInitialDeck}
         onClose={() => setShowFlashcards(false)}
       />
     </main>

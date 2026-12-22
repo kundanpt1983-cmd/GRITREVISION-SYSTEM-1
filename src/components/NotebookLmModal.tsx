@@ -119,7 +119,7 @@ export function NotebookLmModal({ open, onClose, onCopied }: NotebookLmModalProp
                 ? 'Periodic · Bonding · d/f · Coord · p-Block'
                 : subject === 'organic'
                 ? 'IUPAC · Iso · GOC · HC · Halo · APE · AKC · Amines'
-                : '7 Physical chapters'}
+                : '8 Physical chapters'}
             </span>
           </div>
           <p className="text-xs leading-relaxed text-[var(--muted)]">

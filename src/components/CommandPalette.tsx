@@ -1,16 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  ArrowUpDown,
   Atom,
   BarChart3,
   BookOpen,
+  Calculator,
   CalendarDays,
+  ClipboardCheck,
+  Clock,
   Command,
   FlaskConical,
+  Keyboard,
   Layers,
   LayoutGrid,
   LineChart,
+  Map as MapIcon,
   Moon,
+  Palette,
   Play,
   Search,
   SlidersHorizontal,
@@ -64,6 +71,14 @@ interface CommandPaletteProps {
   onOpenFlashcards?: () => void;
   onStartTestsDrill?: () => void;
   onStartNamedDrill?: () => void;
+  onOpenPhysicalBoard?: () => void;
+  onOpenConversionRoadmap?: () => void;
+  onOpenNtaPaper?: () => void;
+  onOpenLast48?: () => void;
+  onOpenOrderingLab?: () => void;
+  onOpenColorLab?: () => void;
+  onOpenWrongNotesCards?: () => void;
+  onOpenShortcuts?: () => void;
   onDrillQuestion?: (question: Question) => void;
 }
 
@@ -92,6 +107,14 @@ export function CommandPalette({
   onOpenFlashcards,
   onStartTestsDrill,
   onStartNamedDrill,
+  onOpenPhysicalBoard,
+  onOpenConversionRoadmap,
+  onOpenNtaPaper,
+  onOpenLast48,
+  onOpenOrderingLab,
+  onOpenColorLab,
+  onOpenWrongNotesCards,
+  onOpenShortcuts,
   onDrillQuestion,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
@@ -112,8 +135,15 @@ export function CommandPalette({
         ? [{ id: 'nav-admin', group: 'Navigate', label: 'Admin Console', hint: 'Cohort, MCQs, Weekly Challenge', icon: ShieldCheck, run: () => onNavigate('admin') }]
         : []),
       { id: 'act-mock', group: 'Quick Practice', label: 'Build Custom Mock', hint: '1-click JEE presets, numericals & timer', icon: SlidersHorizontal, run: onOpenMockBuilder },
+      ...(onOpenLast48 ? [{ id: 'act-last48', group: 'Quick Practice', label: 'Last-48-Hours Revision Bundle', hint: 'Traps, core formulas, weak bank & audio', icon: Clock, run: onOpenLast48 }] : []),
+      ...(onOpenOrderingLab ? [{ id: 'act-ordering', group: 'Quick Practice', label: 'Ordering Puzzles Lab', hint: '14 stability & periodic trend drills', icon: ArrowUpDown, run: onOpenOrderingLab }] : []),
+      ...(onOpenColorLab ? [{ id: 'act-colors', group: 'Quick Practice', label: 'Color & Flame-Test Lab', hint: '22 visual flame, ppt & organic tests', icon: Palette, run: onOpenColorLab }] : []),
+      ...(onOpenNtaPaper ? [{ id: 'act-nta-paper', group: 'Quick Practice', label: 'NTA Paper Mode (100M)', hint: '60-min Section A (20 MCQ) + B (10/5 Num)', icon: ClipboardCheck, run: onOpenNtaPaper }] : []),
+      ...(onOpenPhysicalBoard ? [{ id: 'act-phy-board', group: 'Quick Practice', label: 'Physical Chemistry Switchboard', hint: '18 equations, graph cues & sign traps', icon: Calculator, run: onOpenPhysicalBoard }] : []),
       ...(onOpenInorganicBoard ? [{ id: 'act-inorg-board', group: 'Quick Practice', label: 'Inorganic Exception Switchboard', hint: 'Periodic, Bonding, d/f, Coordination & p-Block traps', icon: Atom, run: onOpenInorganicBoard }] : []),
-      ...(onOpenFlashcards ? [{ id: 'act-flashcards', group: 'Quick Practice', label: 'Red-Pen Flip Flashcards', hint: 'Active-recall flip mode across all 20 chapters', icon: Layers, run: onOpenFlashcards }] : []),
+      ...(onOpenConversionRoadmap ? [{ id: 'act-conv-roadmap', group: 'Quick Practice', label: 'Organic Conversion Roadmap', hint: '18 cross-chapter bridges & flip cards', icon: MapIcon, run: onOpenConversionRoadmap }] : []),
+      ...(onOpenFlashcards ? [{ id: 'act-flashcards', group: 'Quick Practice', label: 'Red-Pen Flip Flashcards', hint: 'Active-recall flip mode across all 23 chapters', icon: Layers, run: onOpenFlashcards }] : []),
+      ...(onOpenWrongNotesCards ? [{ id: 'act-wrong-cards', group: 'Quick Practice', label: 'My Wrong Notes Flashcards (Spaced)', hint: 'Personal notes & weak bank SM-2 deck', icon: BookOpen, run: onOpenWrongNotesCards }] : []),
       ...(onStartAdaptive ? [{ id: 'act-adaptive', group: 'Quick Practice', label: 'Adaptive Difficulty Drill', hint: 'Level adjusts mid-test', icon: Activity, run: onStartAdaptive }] : []),
       ...(onStartStructured ? [{ id: 'act-ar', group: 'Quick Practice', label: 'Assertion–Reason & Match Drill', hint: '14 JEE/NEET structured items', icon: Sparkles, run: onStartStructured }] : []),
       ...(onOpenVoice ? [{ id: 'act-voice', group: 'Quick Practice', label: 'Voice Rapid-Fire Quiz', hint: 'Hands-free oral recall', icon: Mic, run: onOpenVoice }] : []),
@@ -132,6 +162,7 @@ export function CommandPalette({
         icon: Play,
         run: () => onStartChapter(ch.id),
       })),
+      ...(onOpenShortcuts ? [{ id: 'pref-shortcuts', group: 'Preferences', label: 'Keyboard Shortcuts Cheat Sheet', hint: 'Press ? anywhere', icon: Keyboard, run: onOpenShortcuts }] : []),
       { id: 'pref-theme', group: 'Preferences', label: darkMode ? 'Switch to Light Lab Theme' : 'Switch to Dark Precision Theme', hint: 'Appearance', icon: darkMode ? Sun : Moon, run: onToggleDark },
       { id: 'pref-sound', group: 'Preferences', label: soundEnabled ? 'Mute Tactile UI Sounds' : 'Enable Tactile UI Sounds', hint: 'Audio cues', icon: soundEnabled ? VolumeX : Volume2, run: onToggleSound },
       { id: 'pref-timer', group: 'Preferences', label: 'Open Pomodoro Focus Timer', hint: '25m focus / 5m break', icon: Timer, run: onOpenTimer },
@@ -150,6 +181,14 @@ export function CommandPalette({
     onOpenFlashcards,
     onStartTestsDrill,
     onStartNamedDrill,
+    onOpenPhysicalBoard,
+    onOpenConversionRoadmap,
+    onOpenNtaPaper,
+    onOpenLast48,
+    onOpenOrderingLab,
+    onOpenColorLab,
+    onOpenWrongNotesCards,
+    onOpenShortcuts,
     onOpenVoice,
     onOpenFormula,
     onOpenPlanner,

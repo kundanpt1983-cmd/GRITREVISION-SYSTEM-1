@@ -127,7 +127,7 @@ export function computeMilestones(params: {
   allQuestions: Question[];
 }): MilestoneBadge[] {
   const { stats, streak, progress, sprints, notes, dailyGoal, allQuestions } = params;
-  const totalQ = allQuestions.length || 1088;
+  const totalQ = allQuestions.length || 1168;
   const ntaIds = new Set(allQuestions.filter((q) => q.style === 'nta').map((q) => q.id));
   const svgIds = new Set(allQuestions.filter((q) => Boolean(q.svg)).map((q) => q.id));
 
@@ -255,6 +255,11 @@ export function serializeSession(session: ActiveSession): SerializedSession {
     title: session.title,
     modeId: session.modeId,
     blind: session.blind,
+    ...(session.adaptive ? { adaptive: true } : {}),
+    ...(session.adaptiveLevel ? { adaptiveLevel: session.adaptiveLevel } : {}),
+    ...(typeof session.adaptiveStreak === 'number'
+      ? { adaptiveStreak: session.adaptiveStreak }
+      : {}),
     questionIds: session.questions.map((q) => q.id),
     idx: session.idx,
     answers: session.answers,
@@ -294,11 +299,18 @@ export function deserializeSession(
   }
 
   const safeIdx = Math.min(questions.length - 1, Math.max(0, Math.round(Number(s.idx) || 0)));
+  const validLvl =
+    s.adaptiveLevel === 'easy' || s.adaptiveLevel === 'medium' || s.adaptiveLevel === 'hard'
+      ? s.adaptiveLevel
+      : undefined;
 
   return {
     title: String(s.title || 'Saved Sprint').slice(0, 120),
     modeId: String(s.modeId || 'custom').slice(0, 64),
     blind: Boolean(s.blind),
+    ...(s.adaptive ? { adaptive: true } : {}),
+    ...(validLvl ? { adaptiveLevel: validLvl } : {}),
+    ...(typeof s.adaptiveStreak === 'number' ? { adaptiveStreak: s.adaptiveStreak } : {}),
     questions,
     idx: safeIdx,
     answers: s.answers && typeof s.answers === 'object' ? s.answers : {},

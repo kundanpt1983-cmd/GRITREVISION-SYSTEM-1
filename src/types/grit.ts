@@ -12,11 +12,13 @@ export type ChapterId =
   | 'eqm'
   | 'solutions'
   | 'electro'
+  | 'redox'
   | 'periodic'
   | 'bonding'
   | 'dfblock'
   | 'coordination'
   | 'pblock'
+  | 'poc'
   | 'nm'
   | 'is'
   | 'goc'
@@ -24,7 +26,8 @@ export type ChapterId =
   | 'hh'
   | 'ape'
   | 'akc'
-  | 'am';
+  | 'am'
+  | 'bio';
 
 export interface ChapterMeta {
   id: ChapterId;
@@ -103,7 +106,7 @@ export interface StudentDetails {
   examDate: string; // YYYY-MM-DD
   coaching: string;
   dailyGoal: number; // 5..200
-  targetScore: number; // 4..80
+  targetScore: number; // 4..88
   bio: string;
   batchCode?: string;
 }
@@ -256,6 +259,9 @@ export interface ActiveSession {
   title: string;
   modeId: string;
   blind: boolean;
+  adaptive?: boolean;
+  adaptiveLevel?: 'easy' | 'medium' | 'hard';
+  adaptiveStreak?: number;
   questions: Question[];
   idx: number;
   answers: Record<string, AnswerRecord>;
@@ -290,6 +296,9 @@ export interface SerializedSession {
   title: string;
   modeId: string;
   blind: boolean;
+  adaptive?: boolean;
+  adaptiveLevel?: 'easy' | 'medium' | 'hard';
+  adaptiveStreak?: number;
   questionIds: string[];
   idx: number;
   answers: Record<string, AnswerRecord>;

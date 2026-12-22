@@ -6,6 +6,7 @@ import {
 } from '../data/inorganicSwitchboard';
 import { CH_MAP } from '../data/questionBank';
 import type { ChapterId, UiLang } from '../types/grit';
+import { ChemText } from './ChemText';
 
 interface InorganicSwitchboardModalProps {
   open: boolean;
@@ -160,7 +161,7 @@ export function InorganicSwitchboardModal({
                       </span>
                     </div>
                     <div className="mt-1 font-mono text-[11px] text-[var(--accent-warm)] truncate">
-                      {item.order}
+                      <ChemText text={item.order} />
                     </div>
                   </button>
                 );
@@ -185,13 +186,15 @@ export function InorganicSwitchboardModal({
                 Exact Exam Order / Rule
               </div>
               <div className="font-mono text-sm sm:text-base font-semibold text-[var(--ink)]">
-                {active.order}
+                <ChemText text={active.order} />
               </div>
             </div>
 
             <div className="space-y-1.5">
               <div className="text-xs font-semibold text-[var(--ink)]">First-Principles Reason</div>
-              <p className="text-sm leading-relaxed text-[var(--ink-2)]">{active.reason}</p>
+              <p className="text-sm leading-relaxed text-[var(--ink-2)]">
+                <ChemText text={active.reason} />
+              </p>
             </div>
 
             <div className="rounded-xl border border-[var(--err-border)]/35 bg-[var(--err-tint)] p-4 flex items-start gap-2.5">
@@ -201,11 +204,11 @@ export function InorganicSwitchboardModal({
                   NTA Trap Warning
                 </div>
                 <p className="text-xs sm:text-sm leading-relaxed text-[var(--err-text)]">
-                  {uiLang === 'hi' ? active.trapHi : active.trap}
+                  <ChemText text={uiLang === 'hi' ? active.trapHi : active.trap} />
                 </p>
                 {uiLang !== 'hi' && (
                   <p className="text-xs text-[var(--ink-2)] italic pt-0.5">
-                    Hinglish: {active.trapHi}
+                    Hinglish: <ChemText text={active.trapHi} />
                   </p>
                 )}
               </div>

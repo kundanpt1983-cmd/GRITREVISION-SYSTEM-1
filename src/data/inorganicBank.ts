@@ -1,26 +1,45 @@
-import type { Question } from '../types/grit';
+import type { ChapterId, ChapterMeta, Question } from '../types/grit';
 import {
-  INORGANIC_CHAPTERS,
-  INORGANIC_CH_INVARIANTS,
+  INORGANIC_CHAPTERS as BASE_INORGANIC_CHAPTERS,
+  INORGANIC_CH_INVARIANTS as BASE_INORGANIC_CH_INVARIANTS,
   INORGANIC_NOTEBOOKLM_PROMPT,
-  INORGANIC_SVG_GRAPHS,
+  INORGANIC_SVG_GRAPHS as BASE_INORGANIC_SVG_GRAPHS,
 } from './inorganicMeta';
 import { PERIODIC_QUESTIONS } from './inorganicPeriodic';
 import { BONDING_QUESTIONS } from './inorganicBonding';
 import { DFBLOCK_QUESTIONS } from './inorganicDfBlock';
 import { COORDINATION_QUESTIONS } from './inorganicCoordination';
 import { PBLOCK_QUESTIONS } from './inorganicPBlock';
+import {
+  PRACTICAL_CHAPTER,
+  PRACTICAL_INVARIANT,
+  PRACTICAL_QUESTIONS,
+  PRACTICAL_SVG_GRAPHS,
+} from './practicalBank';
+
+export const INORGANIC_CHAPTERS: ChapterMeta[] = [
+  ...BASE_INORGANIC_CHAPTERS,
+  PRACTICAL_CHAPTER,
+];
+
+export const INORGANIC_CH_INVARIANTS: Partial<Record<ChapterId, string>> = {
+  ...BASE_INORGANIC_CH_INVARIANTS,
+  poc: PRACTICAL_INVARIANT,
+};
+
+export const INORGANIC_SVG_GRAPHS: Record<string, string> = {
+  ...BASE_INORGANIC_SVG_GRAPHS,
+  ...PRACTICAL_SVG_GRAPHS,
+};
 
 export {
-  INORGANIC_CHAPTERS,
-  INORGANIC_CH_INVARIANTS,
   INORGANIC_NOTEBOOKLM_PROMPT,
-  INORGANIC_SVG_GRAPHS,
   PERIODIC_QUESTIONS,
   BONDING_QUESTIONS,
   DFBLOCK_QUESTIONS,
   COORDINATION_QUESTIONS,
   PBLOCK_QUESTIONS,
+  PRACTICAL_QUESTIONS,
 };
 
 export const INORGANIC_ALL_QUESTIONS: Question[] = [
@@ -29,4 +48,5 @@ export const INORGANIC_ALL_QUESTIONS: Question[] = [
   ...DFBLOCK_QUESTIONS,
   ...COORDINATION_QUESTIONS,
   ...PBLOCK_QUESTIONS,
+  ...PRACTICAL_QUESTIONS,
 ];

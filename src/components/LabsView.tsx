@@ -1,9 +1,21 @@
-import { lazy, Suspense, useState } from 'react';
-import { Activity, Atom, Calculator, FlaskConical, Grid3X3 } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import {
+  Activity,
+  ArrowUpDown,
+  Atom,
+  Calculator,
+  FlaskConical,
+  Grid3X3,
+  Palette,
+  Route,
+} from 'lucide-react';
 import type { ChapterId } from '../types/grit';
 import { ChemistryGraphSim } from './ChemistryGraphSim';
+import { ColorMatcherLab } from './ColorMatcherLab';
+import { ConversionChainLab } from './ConversionChainLab';
 import { GuidedSolverLab } from './GuidedSolverLab';
 import { MathJaxPlayground } from './MathJaxPlayground';
+import { OrderingPuzzleLab } from './OrderingPuzzleLab';
 import { PeriodicTableLab } from './PeriodicTableLab';
 
 // Code-split Three.js 3D molecule library so initial mobile bundle stays fast
@@ -11,39 +23,47 @@ const LazyMoleculeLibrary3D = lazy(() =>
   import('./MoleculeLibrary3D').then((m) => ({ default: m.MoleculeLibrary3D }))
 );
 
-type LabTab = 'curves' | 'molecules' | 'solver' | 'periodic';
+export type LabTab = 'curves' | 'chains' | 'ordering' | 'colors' | 'molecules' | 'solver' | 'periodic';
 
 interface LabsViewProps {
   darkMode: boolean;
+  initialTab?: LabTab;
   onStartChapter: (chId: ChapterId) => void;
   onPlayCue: (kind: 'tick' | 'correct' | 'wrong') => void;
 }
 
 const LAB_TABS: Array<{ id: LabTab; label: string; icon: typeof Activity }> = [
-  { id: 'curves', label: 'Curve Simulators (6)', icon: Activity },
-  { id: 'molecules', label: '3D Molecules', icon: Atom },
-  { id: 'solver', label: 'Guided Solver', icon: Calculator },
-  { id: 'periodic', label: 'Periodic Trends', icon: Grid3X3 },
+  { id: 'curves', label: 'Curves', icon: Activity },
+  { id: 'chains', label: 'Chains', icon: Route },
+  { id: 'ordering', label: 'Ordering', icon: ArrowUpDown },
+  { id: 'colors', label: 'Colors', icon: Palette },
+  { id: 'molecules', label: '3D', icon: Atom },
+  { id: 'solver', label: 'Solver', icon: Calculator },
+  { id: 'periodic', label: 'Periodic', icon: Grid3X3 },
 ];
 
-export function LabsView({ darkMode, onStartChapter, onPlayCue }: LabsViewProps) {
-  const [tab, setTab] = useState<LabTab>('curves');
+export function LabsView({ darkMode, initialTab = 'curves', onStartChapter, onPlayCue }: LabsViewProps) {
+  const [tab, setTab] = useState<LabTab>(initialTab);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-5 py-8 space-y-6 anim-view-enter">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-xs font-mono text-[var(--chem)] font-semibold">
             <FlaskConical className="w-3.5 h-3.5" />
             Interactive Chemistry Labs
           </div>
-          <h1 className="font-serif-editorial text-3xl sm:text-4xl font-medium tracking-tight text-[var(--ink)]">
-            Simulate, inspect &amp; solve step by step.
+          <h1 className="font-serif-editorial text-2xl sm:text-3xl font-medium tracking-tight text-[var(--ink)]">
+            Simulate, order &amp; match visually.
           </h1>
         </div>
 
         <div
-          className="inline-flex flex-wrap gap-1 p-1 rounded-xl border border-[var(--line)] bg-[var(--surface)]"
+          className="flex lg:inline-flex items-center overflow-x-auto lg:flex-nowrap shrink-0 gap-1 p-1 rounded-xl border border-[var(--line)] bg-[var(--surface)]"
           role="tablist"
           aria-label="Chemistry labs"
         >
@@ -60,7 +80,7 @@ export function LabsView({ darkMode, onStartChapter, onPlayCue }: LabsViewProps)
                   setTab(t.id);
                   onPlayCue('tick');
                 }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-[var(--ink)] text-[var(--paper)]'
                     : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
@@ -84,6 +104,12 @@ export function LabsView({ darkMode, onStartChapter, onPlayCue }: LabsViewProps)
           </div>
         </div>
       )}
+
+      {tab === 'chains' && <ConversionChainLab onPlayCue={onPlayCue} />}
+
+      {tab === 'ordering' && <OrderingPuzzleLab onPlayCue={onPlayCue} />}
+
+      {tab === 'colors' && <ColorMatcherLab onPlayCue={onPlayCue} />}
 
       {tab === 'molecules' && (
         <Suspense

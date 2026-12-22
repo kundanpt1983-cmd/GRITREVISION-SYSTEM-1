@@ -64,7 +64,7 @@ service cloud.firestore {
         && stats.weakCount is int && stats.weakCount >= 0 && stats.weakCount <= 1500
         && stats.dueCount is int && stats.dueCount >= 0 && stats.dueCount <= 1500
         && stats.totalSprints is int && stats.totalSprints >= 0 && stats.totalSprints <= 100000
-        && stats.safeMarks is int && stats.safeMarks >= 0 && stats.safeMarks <= 80;
+        && stats.safeMarks is int && stats.safeMarks >= 0 && stats.safeMarks <= 88;
     }
 
     function isValidStudentDetails(details) {
@@ -79,7 +79,7 @@ service cloud.firestore {
         && details.examDate is string && details.examDate.size() <= 16
         && details.coaching is string && details.coaching.size() <= 100
         && details.dailyGoal is int && details.dailyGoal >= 5 && details.dailyGoal <= 200
-        && details.targetScore is int && details.targetScore >= 4 && details.targetScore <= 80
+        && details.targetScore is int && details.targetScore >= 4 && details.targetScore <= 88
         && details.bio is string && details.bio.size() <= 240
         && (!('batchCode' in details) || (details.batchCode is string && details.batchCode.size() <= 24));
     }
@@ -130,7 +130,7 @@ service cloud.firestore {
         && data.keys().hasAll(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'active', 'note', 'updatedBy', 'updatedAt'])
         && data.keys().hasOnly(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'active', 'note', 'updatedBy', 'updatedAt'])
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
-        && data.chapterIds is list && data.chapterIds.size() >= 1 && data.chapterIds.size() <= 20
+        && data.chapterIds is list && data.chapterIds.size() >= 1 && data.chapterIds.size() <= 22
         && data.questionCount is int && data.questionCount >= 5 && data.questionCount <= 60
         && data.timeLimitMin is int && data.timeLimitMin >= 3 && data.timeLimitMin <= 180
         && data.styleFilter in ['all', 'rapid', 'nta', 'numeric']
@@ -145,7 +145,7 @@ service cloud.firestore {
         && data.keys().hasAll(['id', 'ch', 'box', 'style', 'qType', 'q', 'opts', 'ans', 'numericAns', 'numericTolerance', 'exp', 'redPen', 'createdBy', 'updatedAt'])
         && data.keys().hasOnly(['id', 'ch', 'box', 'style', 'qType', 'q', 'opts', 'ans', 'numericAns', 'numericTolerance', 'exp', 'redPen', 'createdBy', 'updatedAt'])
         && data.id is string && data.id == qId && data.id.size() >= 1 && data.id.size() <= 40
-        && data.ch in ['kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro', 'periodic', 'bonding', 'dfblock', 'coordination', 'pblock', 'nm', 'is', 'goc', 'hc', 'hh', 'ape', 'akc', 'am']
+        && data.ch in ['kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro', 'periodic', 'bonding', 'dfblock', 'coordination', 'pblock', 'poc', 'nm', 'is', 'goc', 'hc', 'hh', 'ape', 'akc', 'am', 'bio']
         && data.box is string && data.box.size() >= 1 && data.box.size() <= 100
         && data.style in ['rapid', 'nta']
         && data.qType in ['mcq', 'numeric']
@@ -182,7 +182,7 @@ service cloud.firestore {
     function isValidProgressMaps(mastered, weak, history) {
       return mastered is map && mastered.size() <= 1500
         && weak is map && weak.size() <= 1500
-        && history is map && history.size() <= 24;
+        && history is map && history.size() <= 26;
     }
 
     function isValidStudentProgress(data, userId) {
@@ -224,7 +224,7 @@ service cloud.firestore {
         && data.reason in ['manual', 'auto_sprint', 'pre_restore', 'pre_reset', 'import']
         && data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 1500
         && data.weakCount is int && data.weakCount >= 0 && data.weakCount <= 1500
-        && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 80
+        && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 88
         && data.snapshot is map
         && data.snapshot.keys().hasAll(['mastered', 'weak', 'history'])
         && data.snapshot.keys().hasOnly(['mastered', 'weak', 'history'])
@@ -250,7 +250,7 @@ service cloud.firestore {
         && data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 40
         && data.avatar is string && data.avatar.size() <= 500
         && data.targetExam in ['', 'JEE Main', 'JEE Advanced', 'NEET']
-        && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 80
+        && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 88
         && data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 1500
         && data.streak is int && data.streak >= 0 && data.streak <= 3650
         && data.weekKey is string && data.weekKey.size() >= 1 && data.weekKey.size() <= 16
@@ -343,7 +343,7 @@ service cloud.firestore {
         && data.status in ['waiting', 'active', 'finished']
         && data.hostUid is string && isValidId(data.hostUid)
         && (data.guestUid == null || (data.guestUid is string && isValidId(data.guestUid)))
-        && data.chapterId in ['all', 'kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro', 'periodic', 'bonding', 'dfblock', 'coordination', 'pblock', 'nm', 'is', 'goc', 'hc', 'hh', 'ape', 'akc', 'am']
+        && data.chapterId in ['all', 'kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro', 'periodic', 'bonding', 'dfblock', 'coordination', 'pblock', 'poc', 'nm', 'is', 'goc', 'hc', 'hh', 'ape', 'akc', 'am', 'bio']
         && data.questionIds is list && data.questionIds.size() >= 3 && data.questionIds.size() <= 15
         && data.timePerQSec is int && data.timePerQSec >= 10 && data.timePerQSec <= 90
         && (data.startedAtMs == null || data.startedAtMs is number)
@@ -385,7 +385,7 @@ service cloud.firestore {
         && data.status in ['waiting', 'active', 'finished']
         && data.hostUid is string && isValidId(data.hostUid)
         && data.hostName is string && data.hostName.size() <= 40
-        && data.chapterId in ['all', 'kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro', 'periodic', 'bonding', 'dfblock', 'coordination', 'pblock', 'nm', 'is', 'goc', 'hc', 'hh', 'ape', 'akc', 'am']
+        && data.chapterId in ['all', 'kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro', 'periodic', 'bonding', 'dfblock', 'coordination', 'pblock', 'poc', 'nm', 'is', 'goc', 'hc', 'hh', 'ape', 'akc', 'am', 'bio']
         && data.questionIds is list && data.questionIds.size() >= 3 && data.questionIds.size() <= 20
         && data.currentIdx is int && data.currentIdx >= 0 && data.currentIdx < 25
         && data.timePerQSec is int && data.timePerQSec >= 15 && data.timePerQSec <= 90

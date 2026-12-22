@@ -29,16 +29,22 @@ import { AuthScreen } from './components/AuthScreen';
 import { BackupsView } from './components/BackupsView';
 import { BoxModal } from './components/BoxModal';
 import { CommandPalette } from './components/CommandPalette';
+import { ConversionRoadmapModal } from './components/ConversionRoadmapModal';
 import { CrunchPlannerModal } from './components/CrunchPlannerModal';
 import { FlashcardModal } from './components/FlashcardModal';
 import { FormulaSheetModal } from './components/FormulaSheetModal';
 import { HubView } from './components/HubView';
 import { InorganicSwitchboardModal } from './components/InorganicSwitchboardModal';
 import { InsightsView } from './components/InsightsView';
+import type { LabTab } from './components/LabsView';
+import { Last48HoursModal } from './components/Last48HoursModal';
 import { MockBuilderModal } from './components/MockBuilderModal';
 import { NotebookLmModal } from './components/NotebookLmModal';
+import { NtaPaperModal } from './components/NtaPaperModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { PhysicalSwitchboardModal } from './components/PhysicalSwitchboardModal';
 import { PomodoroWidget } from './components/PomodoroWidget';
+import { PrintRevisionSheet } from './components/PrintRevisionSheet';
 import { ProfileView } from './components/ProfileView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { QuizView } from './components/QuizView';
@@ -46,6 +52,7 @@ import { ReagentSwitchboardModal } from './components/ReagentSwitchboardModal';
 import { RedPenView } from './components/RedPenView';
 import { ResultsView } from './components/ResultsView';
 import { ShareCardModal, type ShareCardPayload } from './components/ShareCardModal';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { StudentAvatar } from './components/StudentAvatar';
 import { VoiceQuizModal } from './components/VoiceQuizModal';
 import {
@@ -140,6 +147,7 @@ import type {
 import { playCue } from './utils/audioCue';
 import { isNumericAnswerCorrect, selectMockQuestions } from './utils/examLogic';
 import {
+  MAX_SAFE_MARKS,
   applyQuestionOutcome,
   calculateJeeScore,
   calculateStats,
@@ -159,9 +167,11 @@ import {
 } from './utils/profileLogic';
 import {
   computeNextAdaptiveLevel,
+  loadAdaptivePref,
   loadSidebarPref,
   loadUiLang,
-  pickAdaptiveNextQuestion,
+  placeAdaptiveQuestionAt,
+  saveAdaptivePref,
   saveSidebarPref,
   saveUiLang,
   type AdaptiveLevel,
@@ -266,10 +276,19 @@ export default function App() {
   const [formulaModalCh, setFormulaModalCh] = useState<ChapterId | null>(null);
   const [reagentsOpen, setReagentsOpen] = useState(false);
   const [inorganicBoardOpen, setInorganicBoardOpen] = useState(false);
+  const [physicalBoardOpen, setPhysicalBoardOpen] = useState(false);
+  const [conversionRoadmapOpen, setConversionRoadmapOpen] = useState(false);
+  const [ntaPaperOpen, setNtaPaperOpen] = useState(false);
+  const [last48Open, setLast48Open] = useState(false);
+  const [labInitialTab, setLabInitialTab] = useState<LabTab>('curves');
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [printChapterId, setPrintChapterId] = useState<ChapterId | null>(null);
   const [flashcardsOpen, setFlashcardsOpen] = useState(false);
+  const [flashcardDeck, setFlashcardDeck] = useState<'redpen' | 'wrong_notes'>('redpen');
   const [voiceQuizOpen, setVoiceQuizOpen] = useState(false);
   const [plannerOpen, setPlannerOpen] = useState(false);
   const [uiLang, setUiLang] = useState<UiLang>(() => loadUiLang());
+  const [adaptiveSprints, setAdaptiveSprints] = useState<boolean>(() => loadAdaptivePref());
   const [sidebarLayout, setSidebarLayout] = useState<boolean>(() => loadSidebarPref());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const adaptiveLevelRef = useRef<AdaptiveLevel>('medium');
@@ -331,6 +350,17 @@ export default function App() {
           if (next) playCue('palette', preferencesRef.current.soundEnabled);
           return next;
         });
+      } else if (
+        e.key === '?' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !(e.target instanceof HTMLInputElement) &&
+        !(e.target instanceof HTMLTextAreaElement) &&
+        !(e.target instanceof HTMLSelectElement)
+      ) {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -837,9 +867,15 @@ export default function App() {
   }, [view, session?.questions, session?.idx]);
 
   const startSession = useCallback(
-    (title: string, modeId: string, rawQuestions: Question[], forceBlind?: boolean) => {
-      const questions = rawQuestions.filter(Boolean);
-      if (questions.length === 0) {
+    (
+      title: string,
+      modeId: string,
+      rawQuestions: Question[],
+      forceBlind?: boolean,
+      forceAdaptive?: boolean
+    ) => {
+      const cleaned = rawQuestions.filter(Boolean);
+      if (cleaned.length === 0) {
         showToast('No questions available for that selection.');
         return;
       }
@@ -847,10 +883,22 @@ export default function App() {
       warnPlayedRef.current = null;
       setPendingConfidence(null);
       const blind = forceBlind ?? preferences.examMode === 'blind';
+      const adaptive = forceAdaptive ?? adaptiveSprints;
+      const startLevel: AdaptiveLevel = 'medium';
+      const questions = adaptive
+        ? placeAdaptiveQuestionAt(cleaned, 0, startLevel)
+        : cleaned;
+      if (adaptive) {
+        adaptiveLevelRef.current = startLevel;
+        adaptiveStreakRef.current = 0;
+      }
       setSession({
         title,
         modeId,
         blind,
+        ...(adaptive
+          ? { adaptive: true, adaptiveLevel: startLevel, adaptiveStreak: 0 }
+          : {}),
         questions,
         idx: 0,
         answers: {},
@@ -867,20 +915,35 @@ export default function App() {
       setView('quiz');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [preferences.examMode, showToast]
+    [adaptiveSprints, preferences.examMode, showToast]
   );
 
   const startChapter = (chapterId: ChapterId) => {
     const ch = CH_MAP[chapterId];
     const base = ALL_QUESTIONS.filter((q) => q.ch === chapterId);
     const list = filterQuestionsByStyle(base, qFilter);
-    startSession(`${ch.name} Sprint`, chapterId, list.length ? list : base);
+    const source = list.length ? list : base;
+    const ordered = adaptiveSprints ? shuffleArray(source) : source;
+    startSession(
+      adaptiveSprints ? `${ch.name} · Adaptive` : `${ch.name} Sprint`,
+      chapterId,
+      ordered
+    );
+  };
+
+  const startChapterAdaptive = (chapterId: ChapterId) => {
+    const ch = CH_MAP[chapterId];
+    const base = ALL_QUESTIONS.filter((q) => q.ch === chapterId);
+    const list = filterQuestionsByStyle(base, qFilter);
+    const source = shuffleArray(list.length ? list : base);
+    startSession(`${ch.name} · Adaptive`, chapterId, source, undefined, true);
+    showToast(`Adaptive active for ${ch.short} — all ${source.length} Qs adapt live.`);
   };
 
   const startBox = (chapterId: ChapterId, boxName: string) => {
     const ch = CH_MAP[chapterId];
     const list = ALL_QUESTIONS.filter((q) => q.ch === chapterId && q.box === boxName);
-    startSession(`${ch.short} · ${boxName}`, `${chapterId}_box`, list);
+    startSession(`${ch.short} · ${boxName}`, `${chapterId}_box`, adaptiveSprints ? shuffleArray(list) : list);
   };
 
   const startSessionWithTime = useCallback(
@@ -889,20 +952,33 @@ export default function App() {
       modeId: string,
       rawQuestions: Question[],
       forceBlind?: boolean,
-      timeLimitSec?: number
+      timeLimitSec?: number,
+      forceAdaptive?: boolean
     ) => {
-      const questions = rawQuestions.filter(Boolean);
-      if (questions.length === 0) {
+      const cleaned = rawQuestions.filter(Boolean);
+      if (cleaned.length === 0) {
         showToast('No questions available for that selection.');
         return;
       }
       if (autoNextTimerRef.current) window.clearTimeout(autoNextTimerRef.current);
       warnPlayedRef.current = null;
       const blind = forceBlind ?? preferences.examMode === 'blind';
+      const adaptive = forceAdaptive ?? adaptiveSprints;
+      const startLevel: AdaptiveLevel = 'medium';
+      const questions = adaptive
+        ? placeAdaptiveQuestionAt(cleaned, 0, startLevel)
+        : cleaned;
+      if (adaptive) {
+        adaptiveLevelRef.current = startLevel;
+        adaptiveStreakRef.current = 0;
+      }
       setSession({
         title,
         modeId,
         blind,
+        ...(adaptive
+          ? { adaptive: true, adaptiveLevel: startLevel, adaptiveStreak: 0 }
+          : {}),
         questions,
         idx: 0,
         answers: {},
@@ -919,7 +995,7 @@ export default function App() {
       setView('quiz');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [preferences.examMode, showToast]
+    [adaptiveSprints, preferences.examMode, showToast]
   );
 
   const startDue = () => {
@@ -942,12 +1018,9 @@ export default function App() {
   };
 
   const startAdaptiveSprint = () => {
-    adaptiveLevelRef.current = 'medium';
-    adaptiveStreakRef.current = 0;
-    const pool = shuffleArray(questionPool.filter((q) => q.qType !== 'numeric'));
-    const first = pickAdaptiveNextQuestion(pool, new Set(), 'medium');
-    if (!first) return;
-    startSession('Adaptive Difficulty Drill', 'adaptive', [first, ...pool.filter((q) => q.id !== first.id).slice(0, 9)], false);
+    const pool = shuffleArray(questionPool.filter((q) => q.qType !== 'numeric')).slice(0, 20);
+    if (!pool.length) return;
+    startSession('Adaptive Difficulty Drill (20Q)', 'adaptive', pool, false, true);
     showToast('Adaptive mode active — difficulty adjusts after each answer.');
   };
 
@@ -1021,6 +1094,10 @@ export default function App() {
       return;
     }
     warnPlayedRef.current = null;
+    if (toResume.adaptive) {
+      adaptiveLevelRef.current = toResume.adaptiveLevel ?? 'medium';
+      adaptiveStreakRef.current = toResume.adaptiveStreak ?? 0;
+    }
     setSession({ ...toResume, qStartMs: Date.now(), paceLeft: 25 });
     setLastResultSaved(false);
     setLastAutoBackup(false);
@@ -1391,30 +1468,27 @@ export default function App() {
         },
       };
       setPendingConfidence(null);
-      if (session.modeId === 'adaptive' && !alreadyAnswered) {
-        adaptiveStreakRef.current = correct ? adaptiveStreakRef.current + 1 : 0;
-        const nextLevel = computeNextAdaptiveLevel(
-          adaptiveLevelRef.current,
-          correct,
-          adaptiveStreakRef.current
-        );
-        if (nextLevel !== adaptiveLevelRef.current) {
-          adaptiveLevelRef.current = nextLevel;
+      if ((session.adaptive || session.modeId === 'adaptive') && !alreadyAnswered) {
+        const curLevel: AdaptiveLevel = session.adaptiveLevel ?? adaptiveLevelRef.current;
+        const curStreak = session.adaptiveStreak ?? adaptiveStreakRef.current;
+        const nextStreakCount = correct ? curStreak + 1 : 0;
+        const nextLevel = computeNextAdaptiveLevel(curLevel, correct, nextStreakCount);
+        adaptiveLevelRef.current = nextLevel;
+        adaptiveStreakRef.current = nextStreakCount;
+        updatedSession.adaptive = true;
+        updatedSession.adaptiveLevel = nextLevel;
+        updatedSession.adaptiveStreak = nextStreakCount;
+        if (nextLevel !== curLevel) {
           showToast(`Adaptive level shifted → ${nextLevel.toUpperCase()}`);
         }
         const nextIdx = updatedSession.idx + 1;
-        if (nextIdx < updatedSession.questions.length) {
-          const seen = new Set(updatedSession.questions.slice(0, nextIdx).map((x) => x.id));
-          const candidate = pickAdaptiveNextQuestion(
-            shuffleArray(questionPool.filter((x) => x.qType !== 'numeric')),
-            seen,
+        if (nextIdx < updatedSession.questions.length - 1) {
+          // Permutation-safe in-place swap strictly inside this sprint's remaining pool
+          updatedSession.questions = placeAdaptiveQuestionAt(
+            updatedSession.questions,
+            nextIdx,
             nextLevel
           );
-          if (candidate) {
-            const copy = [...updatedSession.questions];
-            copy[nextIdx] = candidate;
-            updatedSession.questions = copy;
-          }
         }
       }
       setSession(updatedSession);
@@ -1494,7 +1568,7 @@ export default function App() {
       const nextSkipped = new Set(session.skipped);
       nextSkipped.delete(q.id);
 
-      setSession({
+      const updatedNumericSession: ActiveSession = {
         ...session,
         skipped: nextSkipped,
         answers: {
@@ -1510,7 +1584,30 @@ export default function App() {
             confidence: pendingConfidence ?? undefined,
           },
         },
-      });
+      };
+      if ((session.adaptive || session.modeId === 'adaptive') && !alreadyAnswered) {
+        const curLevel: AdaptiveLevel = session.adaptiveLevel ?? adaptiveLevelRef.current;
+        const curStreak = session.adaptiveStreak ?? adaptiveStreakRef.current;
+        const nextStreakCount = correct ? curStreak + 1 : 0;
+        const nextLevel = computeNextAdaptiveLevel(curLevel, correct, nextStreakCount);
+        adaptiveLevelRef.current = nextLevel;
+        adaptiveStreakRef.current = nextStreakCount;
+        updatedNumericSession.adaptive = true;
+        updatedNumericSession.adaptiveLevel = nextLevel;
+        updatedNumericSession.adaptiveStreak = nextStreakCount;
+        if (nextLevel !== curLevel) {
+          showToast(`Adaptive level shifted → ${nextLevel.toUpperCase()}`);
+        }
+        const nextIdx = updatedNumericSession.idx + 1;
+        if (nextIdx < updatedNumericSession.questions.length - 1) {
+          updatedNumericSession.questions = placeAdaptiveQuestionAt(
+            updatedNumericSession.questions,
+            nextIdx,
+            nextLevel
+          );
+        }
+      }
+      setSession(updatedNumericSession);
       setPendingConfidence(null);
     },
     [localProfile.studentProfile.dailyGoal, pendingConfidence, preferences.soundEnabled, progress, queueProgressSave, session, showToast]
@@ -2315,7 +2412,21 @@ export default function App() {
             onToggleAutoNext={() =>
               persistPreferences((p) => ({ ...p, autoNext: !p.autoNext }))
             }
+            adaptiveSprints={adaptiveSprints}
+            onToggleAdaptiveSprints={() =>
+              setAdaptiveSprints((prev) => {
+                const next = !prev;
+                saveAdaptivePref(next);
+                showToast(
+                  next
+                    ? 'Adaptive mode ON for all chapter & quick sprints.'
+                    : 'Adaptive mode turned off (use per-chapter Adaptive anytime).'
+                );
+                return next;
+              })
+            }
             onStartChapter={startChapter}
+            onStartChapterAdaptive={startChapterAdaptive}
             onOpenBoxes={(chId) => setBoxModalCh(chId)}
             onOpenRedPen={(chId) => {
               setRedPenChapter(chId ?? 'all');
@@ -2351,6 +2462,53 @@ export default function App() {
             onStartTestsDrill={startTestsDrill}
             onStartNamedDrill={startNamedDrill}
             onOpenReagents={() => setReagentsOpen(true)}
+            onOpenPhysicalBoard={() => setPhysicalBoardOpen(true)}
+            onOpenConversionRoadmap={() => setConversionRoadmapOpen(true)}
+            onOpenNtaPaper={() => setNtaPaperOpen(true)}
+            onOpenLast48={() => setLast48Open(true)}
+            onOpenOrderingLab={() => {
+              setLabInitialTab('ordering');
+              handleNavSelect('labs');
+            }}
+            onOpenColorLab={() => {
+              setLabInitialTab('colors');
+              handleNavSelect('labs');
+            }}
+            onOpenWrongNotesCards={() => {
+              setFlashcardDeck('wrong_notes');
+              setFlashcardsOpen(true);
+            }}
+            onOpenShortcuts={() => setShortcutsOpen(true)}
+            onPrintChapter={(chId) => setPrintChapterId(chId)}
+            notes={notes}
+            sprints={sprints}
+            onShareWeeklyReport={() => {
+              const recent = sprints.filter(
+                (s) => (s.completedAtMs || 0) >= Date.now() - 7 * 86_400_000
+              );
+              const weekSolved = Math.max(
+                streak.todayCount,
+                recent.reduce((sum, s) => sum + (s.right + s.wrong), 0)
+              );
+              const avgAcc = recent.length
+                ? Math.round(recent.reduce((sum, s) => sum + (s.accuracy || 0), 0) / recent.length)
+                : 0;
+              setStreakSharePayload({
+                kind: 'scorecard',
+                title: 'Weekly Progress Report',
+                subtitle: `${studentName} · ${activeDetails.targetExam || 'JEE/NEET Chemistry'} (Parent / Teacher Card)`,
+                studentName,
+                primaryMetric: `${stats.safeMarks}/${MAX_SAFE_MARKS}`,
+                primaryLabel: 'SAFE MARKS MAP',
+                stats: [
+                  { label: 'This Week', value: `${weekSolved} Qs` },
+                  { label: 'Sprints (7d)', value: `${recent.length}` },
+                  { label: 'Avg Accuracy', value: avgAcc ? `${avgAcc}%` : '—' },
+                  { label: 'Streak / Weak', value: `${streak.current}d · ${stats.weakCount}W` },
+                ],
+                footerTag: 'GRIT Chemistry CBT · Weekly Report',
+              });
+            }}
             uiLang={uiLang}
             isAdmin={isAdmin}
             onShareStreak={() =>
@@ -2383,6 +2541,7 @@ export default function App() {
           >
             <LazyLabsView
               darkMode={preferences.darkMode}
+              initialTab={labInitialTab}
               onStartChapter={startChapter}
               onPlayCue={(kind) => playCue(kind, preferences.soundEnabled)}
             />
@@ -2611,8 +2770,28 @@ export default function App() {
         onStartAdaptive={startAdaptiveSprint}
         onStartStructured={startStructuredDrill}
         onOpenReagents={() => setReagentsOpen(true)}
+        onOpenPhysicalBoard={() => setPhysicalBoardOpen(true)}
         onOpenInorganicBoard={() => setInorganicBoardOpen(true)}
-        onOpenFlashcards={() => setFlashcardsOpen(true)}
+        onOpenConversionRoadmap={() => setConversionRoadmapOpen(true)}
+        onOpenNtaPaper={() => setNtaPaperOpen(true)}
+        onOpenLast48={() => setLast48Open(true)}
+        onOpenOrderingLab={() => {
+          setLabInitialTab('ordering');
+          handleNavSelect('labs');
+        }}
+        onOpenColorLab={() => {
+          setLabInitialTab('colors');
+          handleNavSelect('labs');
+        }}
+        onOpenWrongNotesCards={() => {
+          setFlashcardDeck('wrong_notes');
+          setFlashcardsOpen(true);
+        }}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onOpenFlashcards={() => {
+          setFlashcardDeck('redpen');
+          setFlashcardsOpen(true);
+        }}
         onStartTestsDrill={startTestsDrill}
         onStartNamedDrill={startNamedDrill}
         onOpenVoice={() => setVoiceQuizOpen(true)}
@@ -2661,9 +2840,79 @@ export default function App() {
         }}
       />
 
+      <PhysicalSwitchboardModal
+        open={physicalBoardOpen}
+        onClose={() => setPhysicalBoardOpen(false)}
+        uiLang={uiLang}
+        onPracticeQuestions={(title, qs) => {
+          setPhysicalBoardOpen(false);
+          if (qs.length) startSession(title, 'physical_switchboard', shuffleArray(qs), false);
+        }}
+        onPracticeChapter={(chId) => {
+          setPhysicalBoardOpen(false);
+          startChapter(chId);
+        }}
+      />
+
+      <ConversionRoadmapModal
+        open={conversionRoadmapOpen}
+        onClose={() => setConversionRoadmapOpen(false)}
+        onPracticeChapter={(chId) => {
+          setConversionRoadmapOpen(false);
+          startChapter(chId);
+        }}
+      />
+
+      <NtaPaperModal
+        open={ntaPaperOpen}
+        onClose={() => setNtaPaperOpen(false)}
+        onFinishPaper={(score, right, attempted) => {
+          showToast(`NTA Paper scored: ${score}/100 (${right}/${attempted} right)`);
+        }}
+      />
+
+      <PrintRevisionSheet
+        chapterId={printChapterId}
+        onClose={() => setPrintChapterId(null)}
+        uiLang={uiLang}
+      />
+
+      <ShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
+
       <FlashcardModal
         open={flashcardsOpen}
+        progress={progress}
+        notes={notes}
+        initialDeck={flashcardDeck}
         onClose={() => setFlashcardsOpen(false)}
+      />
+
+      <Last48HoursModal
+        open={last48Open}
+        progress={progress}
+        uiLang={uiLang}
+        daysLeft={getExamCountdownDays(activeDetails.examDate)}
+        onClose={() => setLast48Open(false)}
+        onStartWeak={startWeak}
+        onStartBoss={startBoss}
+        onOpenNtaPaper={() => setNtaPaperOpen(true)}
+        onOpenOrdering={() => {
+          setLabInitialTab('ordering');
+          handleNavSelect('labs');
+        }}
+        onOpenColors={() => {
+          setLabInitialTab('colors');
+          handleNavSelect('labs');
+        }}
+        onOpenFlashcards={() => {
+          setFlashcardDeck('wrong_notes');
+          setFlashcardsOpen(true);
+        }}
+        onSprintQuestions={(title, qs) => startSession(title, 'last48_traps', shuffleArray(qs), false)}
+        onOpenChapter={startChapter}
       />
 
       <VoiceQuizModal

@@ -26,11 +26,13 @@ import type {
 } from '../types/grit';
 import { getDisplayRedPen, MAX_SAFE_MARKS } from '../utils/gritLogic';
 import {
+  KNOWN_MISTAKE_TAGS,
   computeMilestones,
   computeMistakeBreakdown,
   computeSprintTrend,
   getCurrentWeekKey,
 } from '../utils/insightsLogic';
+import { buildErrorHeatmap } from '../utils/errorLogLogic';
 import { getEffectiveStreak } from '../utils/profileLogic';
 import { ChemText } from './ChemText';
 import { HolographicCard } from './HolographicCard';
@@ -411,6 +413,108 @@ export function InsightsView({
             </section>
           </div>
 
+          {/* Error-Log Heatmap (Chapter × Mistake Tag) */}
+          {(() => {
+            const qMap = new Map(ALL_QUESTIONS.map((q) => [q.id, q]));
+            const heatmap = buildErrorHeatmap(progress.weak, qMap, CHAPTERS);
+            return (
+              <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-serif-editorial text-lg font-semibold text-[var(--ink)]">
+                      Error-Log Heatmap
+                    </h2>
+                    <p className="text-[11px] text-[var(--muted)]">
+                      Where marks leak most — Chapter × Mistake tag from your live Weak Bank
+                    </p>
+                  </div>
+                  {heatmap.totalWeak > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const list = ALL_QUESTIONS.filter((q) => Boolean(progress.weak[q.id]));
+                        if (list.length) onSprintQuestions('Mistake Replay Sprint', list);
+                      }}
+                      className="btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--err-border)] text-white text-xs font-semibold hover:opacity-90 cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      Replay My Mistakes ({heatmap.totalWeak})
+                    </button>
+                  )}
+                </div>
+                {heatmap.rows.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-[var(--muted)]">
+                    Zero weak questions right now! Take any chapter sprint and missed items will map automatically here.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto p-4">
+                    <table className="w-full min-w-[520px] text-xs border-collapse">
+                      <thead>
+                        <tr className="text-[10px] font-mono uppercase tracking-wider text-[var(--muted)]">
+                          <th className="text-left pb-2 pr-3 font-semibold">Chapter</th>
+                          {KNOWN_MISTAKE_TAGS.map((tag) => (
+                            <th key={tag} className="text-center pb-2 px-1.5 font-semibold">
+                              {tag}
+                            </th>
+                          ))}
+                          <th className="text-right pb-2 pl-2 font-semibold">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--line)]">
+                        {heatmap.rows.map((row) => (
+                          <tr key={row.ch}>
+                            <td className="py-2 pr-3 font-semibold text-[var(--ink)]">
+                              {row.short}
+                            </td>
+                            {KNOWN_MISTAKE_TAGS.map((tag) => {
+                              const val = row.counts[tag] || 0;
+                              const ratio = heatmap.maxCell > 0 ? val / heatmap.maxCell : 0;
+                              const cellClass =
+                                val === 0
+                                  ? 'bg-[var(--paper)] text-[var(--muted)]/50'
+                                  : ratio >= 0.75
+                                  ? 'bg-rose-600 text-white font-bold'
+                                  : ratio >= 0.4
+                                  ? 'bg-rose-500/40 text-[var(--ink)] font-semibold'
+                                  : 'bg-rose-500/15 text-[var(--ink)] font-medium';
+                              return (
+                                <td key={tag} className="py-1.5 px-1 text-center">
+                                  <button
+                                    type="button"
+                                    disabled={val === 0}
+                                    onClick={() => {
+                                      const list = ALL_QUESTIONS.filter(
+                                        (q) =>
+                                          q.ch === row.ch &&
+                                          Boolean(progress.weak[q.id]) &&
+                                          (progress.weak[q.id].tag || 'Concept Gap') === tag
+                                      );
+                                      if (list.length) {
+                                        onSprintQuestions(`${row.short} · ${tag}`, list);
+                                      }
+                                    }}
+                                    className={`w-full py-1 rounded font-mono text-[11px] transition ${cellClass} ${
+                                      val > 0 ? 'cursor-pointer hover:ring-1 hover:ring-[var(--ink)]' : 'cursor-default'
+                                    }`}
+                                  >
+                                    {val || '·'}
+                                  </button>
+                                </td>
+                              );
+                            })}
+                            <td className="py-2 pl-2 text-right font-mono font-bold text-[var(--err-text)]">
+                              {row.totalWeak}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            );
+          })()}
+
           {/* Chapter Readiness Matrix */}
           <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[var(--line)] flex items-center justify-between">
@@ -418,7 +522,7 @@ export function InsightsView({
                 Chapter Readiness
               </h2>
               <span className="text-[11px] font-mono text-[var(--muted)]">
-                7 modules · safe marks / 4
+                {CHAPTERS.length} modules · safe marks / 4
               </span>
             </div>
             <div className="divide-y divide-[var(--line)]">

@@ -24,16 +24,27 @@ export function formatChemHTML(raw: string | null | undefined): string {
   const fmtInner = (txt: string): string =>
     txt
       .replace(/([A-Za-zΛλΔμσρχ°ᴬ)])_\(([^()]+)\)/g, '$1<sub>$2</sub>')
+      .replace(/([A-Za-zΛλΔμσρχ°ᴬ)])_\{([^{}]+)\}/g, '$1<sub>$2</sub>')
       .replace(/([A-Za-zΛλΔμσρχ°ᴬ)])_(1\/2|[A-Za-z0-9∞]+)/g, '$1<sub>$2</sub>')
       .replace(/\bEa\b/g, 'E<sub>a</sub>');
 
+  // Superscripts: ^(...), ^{...}, decimal/fraction/charge tokens, and standalone ^+ / ^- / ^−
   s = s.replace(/\^\(([^()]+)\)/g, (_, inner: string) =>
     tok('<sup>' + fmtInner(inner) + '</sup>')
   );
-  s = s.replace(/\^([-+−]?[0-9A-Za-zγ]+[-+−]?)/g, (_, m: string) =>
-    tok('<sup>' + m + '</sup>')
+  s = s.replace(/\^\{([^{}]+)\}/g, (_, inner: string) =>
+    tok('<sup>' + fmtInner(inner) + '</sup>')
   );
+  s = s.replace(
+    /\^([-+−]?(?:\d+(?:[./]\d+)?[A-Za-zγ]*|[A-Za-zγ]+(?:\d+)?)[-+−]?|[-+−]+)/g,
+    (_, m: string) => tok('<sup>' + m + '</sup>')
+  );
+
+  // Subscripts: _(...), _{...}, and plain _token
   s = s.replace(/([A-Za-zΛλΔμσρχ°ᴬ)])_\(([^()]+)\)/g, (_, base: string, sub: string) =>
+    base + tok('<sub>' + sub + '</sub>')
+  );
+  s = s.replace(/([A-Za-zΛλΔμσρχ°ᴬ)])_\{([^{}]+)\}/g, (_, base: string, sub: string) =>
     base + tok('<sub>' + sub + '</sub>')
   );
   s = s.replace(
@@ -53,8 +64,9 @@ export function formatChemHTML(raw: string | null | undefined): string {
     b + tok('<sub>' + sub + '</sub>')
   );
 
+  // Auto-subscript stoichiometric digits (including right before a superscript placeholder \uE000 like SO4^2-, S2O3^2-, H3O^+)
   s = s.replace(
-    /(?<=[A-Za-z)\]])(\d+)(?=[A-Z()[\]\s,.;:+\-–−/·=]|$)/g,
+    /(?<=[A-Za-z)\]])(\d+)(?=[A-Z()[\]\s,.;:+\-–−/·=\uE000]|$)/g,
     (m: string, digits: string, offset: number, full: string) => {
       const before = full.slice(Math.max(0, offset - 3), offset);
       if (/(?:Ch|Q|No|Id|Pt|Eq|Ex|St|II|IV|VI)$/i.test(before)) return m;

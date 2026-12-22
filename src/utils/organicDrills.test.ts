@@ -9,12 +9,16 @@ import {
   getReagentMatchingQuestions,
 } from './organicDrills';
 
-test('combined question bank has 20 chapters, 1088 unique MCQs, and 45 SVGs', () => {
-  assert.equal(CHAPTERS.length, 20);
-  assert.equal(ALL_QUESTIONS.length, 1088);
-  assert.equal(Object.keys(SVG_GRAPHS).length, 45);
+test('combined question bank has 23 chapters, 1218 unique MCQs, and 51 SVGs', () => {
+  assert.equal(CHAPTERS.length, 23);
+  assert.equal(ALL_QUESTIONS.length, 1218);
+  assert.equal(Object.keys(SVG_GRAPHS).length, 51);
   const ids = new Set(ALL_QUESTIONS.map((q) => q.id));
-  assert.equal(ids.size, 1088);
+  assert.equal(ids.size, 1218);
+  const redoxQs = ALL_QUESTIONS.filter((q) => q.ch === 'redox');
+  assert.equal(redoxQs.length, 50);
+  assert.equal(redoxQs.filter((q) => q.svg === 'redox_ban153_kmno4').length, 3);
+  assert.equal(redoxQs.filter((q) => q.svg === 'redox_double_titration').length, 2);
 });
 
 test('all 8 Organic SVGs (including 2 newly linked + 2 new diagrams) are attached to real MCQs', () => {

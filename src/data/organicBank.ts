@@ -1,7 +1,36 @@
-export {
-  ORGANIC_CHAPTERS,
-  ORGANIC_CH_INVARIANTS,
+import type { ChapterId, ChapterMeta, Question } from '../types/grit';
+import {
+  ORGANIC_CHAPTERS as BASE_ORGANIC_CHAPTERS,
+  ORGANIC_CH_INVARIANTS as BASE_ORGANIC_CH_INVARIANTS,
   ORGANIC_NOTEBOOKLM_PROMPT,
-  ORGANIC_SVG_GRAPHS,
+  ORGANIC_SVG_GRAPHS as BASE_ORGANIC_SVG_GRAPHS,
 } from './organicMeta';
-export { ORGANIC_ALL_QUESTIONS } from './organicQuestions';
+import { ORGANIC_ALL_QUESTIONS as BASE_ORGANIC_QUESTIONS } from './organicQuestions';
+import {
+  BIOMOLECULES_CHAPTER,
+  BIOMOLECULES_INVARIANT,
+  BIOMOLECULES_QUESTIONS,
+  BIOMOLECULES_SVG_GRAPHS,
+} from './biomoleculesBank';
+
+export const ORGANIC_CHAPTERS: ChapterMeta[] = [
+  ...BASE_ORGANIC_CHAPTERS,
+  BIOMOLECULES_CHAPTER,
+];
+
+export const ORGANIC_CH_INVARIANTS: Partial<Record<ChapterId, string>> = {
+  ...BASE_ORGANIC_CH_INVARIANTS,
+  bio: BIOMOLECULES_INVARIANT,
+};
+
+export const ORGANIC_SVG_GRAPHS: Record<string, string> = {
+  ...BASE_ORGANIC_SVG_GRAPHS,
+  ...BIOMOLECULES_SVG_GRAPHS,
+};
+
+export const ORGANIC_ALL_QUESTIONS: Question[] = [
+  ...BASE_ORGANIC_QUESTIONS,
+  ...BIOMOLECULES_QUESTIONS,
+];
+
+export { ORGANIC_NOTEBOOKLM_PROMPT, BIOMOLECULES_QUESTIONS };

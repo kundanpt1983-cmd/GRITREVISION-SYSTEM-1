@@ -57,35 +57,41 @@ const NODE_LAYOUT: Record<
   ChapterId,
   { x: number; y: number; short: string; tier: 'Foundation' | 'Core' | 'Applied' }
 > = {
-  // Physical Chemistry (7 nodes)
+  // Physical Chemistry (8 nodes)
   mole: { x: 96, y: 200, short: 'Mole Concept', tier: 'Foundation' },
-  atom: { x: 266, y: 78, short: 'Atomic', tier: 'Foundation' },
-  solutions: { x: 266, y: 318, short: 'Solutions', tier: 'Core' },
-  thermo: { x: 468, y: 120, short: 'Thermo', tier: 'Core' },
+  redox: { x: 266, y: 200, short: 'Redox', tier: 'Foundation' },
+  atom: { x: 266, y: 74, short: 'Atomic', tier: 'Foundation' },
+  solutions: { x: 266, y: 326, short: 'Solutions', tier: 'Core' },
+  thermo: { x: 484, y: 120, short: 'Thermo', tier: 'Core' },
   eqm: { x: 506, y: 298, short: 'Equilibrium', tier: 'Core' },
   kinetics: { x: 722, y: 84, short: 'Kinetics', tier: 'Applied' },
   electro: { x: 832, y: 260, short: 'Electrochem', tier: 'Applied' },
-  // Inorganic Chemistry (5 nodes)
-  periodic: { x: 136, y: 204, short: 'Periodic', tier: 'Foundation' },
-  bonding: { x: 356, y: 108, short: 'Bonding', tier: 'Foundation' },
-  pblock: { x: 420, y: 300, short: 'p-Block', tier: 'Core' },
-  dfblock: { x: 642, y: 104, short: 'd & f Block', tier: 'Core' },
-  coordination: { x: 804, y: 244, short: 'Coordination', tier: 'Applied' },
-  // Organic Chemistry (8 nodes)
-  nm: { x: 96, y: 118, short: 'IUPAC', tier: 'Foundation' },
-  is: { x: 96, y: 294, short: 'Isomerism', tier: 'Foundation' },
-  goc: { x: 266, y: 204, short: 'GOC', tier: 'Foundation' },
-  hc: { x: 454, y: 102, short: 'Hydrocarbons', tier: 'Core' },
-  hh: { x: 454, y: 300, short: 'Haloalkanes', tier: 'Core' },
-  ape: { x: 648, y: 102, short: 'Alcohols', tier: 'Applied' },
-  akc: { x: 648, y: 300, short: 'Carbonyls', tier: 'Applied' },
-  am: { x: 842, y: 204, short: 'Amines', tier: 'Applied' },
+  // Inorganic Chemistry (6 nodes)
+  periodic: { x: 112, y: 204, short: 'Periodic', tier: 'Foundation' },
+  bonding: { x: 312, y: 102, short: 'Bonding', tier: 'Foundation' },
+  pblock: { x: 332, y: 304, short: 'p-Block', tier: 'Core' },
+  dfblock: { x: 562, y: 102, short: 'd & f Block', tier: 'Core' },
+  coordination: { x: 642, y: 298, short: 'Coordination', tier: 'Applied' },
+  poc: { x: 834, y: 196, short: 'Salt Analysis', tier: 'Applied' },
+  // Organic Chemistry (9 nodes)
+  nm: { x: 88, y: 106, short: 'IUPAC', tier: 'Foundation' },
+  is: { x: 88, y: 300, short: 'Isomerism', tier: 'Foundation' },
+  goc: { x: 244, y: 204, short: 'GOC', tier: 'Foundation' },
+  hc: { x: 416, y: 98, short: 'Hydrocarbons', tier: 'Core' },
+  hh: { x: 416, y: 304, short: 'Haloalkanes', tier: 'Core' },
+  ape: { x: 590, y: 98, short: 'Alcohols', tier: 'Applied' },
+  akc: { x: 590, y: 304, short: 'Carbonyls', tier: 'Applied' },
+  am: { x: 752, y: 204, short: 'Amines', tier: 'Applied' },
+  bio: { x: 862, y: 104, short: 'Biomolecules', tier: 'Applied' },
 };
 
 const PHYSICAL_EDGES: EdgeDef[] = [
   { from: 'mole', to: 'atom', label: 'n & spectra', curve: -28, labelT: 0.48, labelDy: -8 },
+  { from: 'mole', to: 'redox', label: 'n-factor & Eq', curve: 0, labelT: 0.5, labelDy: -10 },
   { from: 'mole', to: 'solutions', label: 'M, m, χ units', curve: 32, labelT: 0.5, labelDy: 8 },
-  { from: 'mole', to: 'thermo', label: 'Δn_g & ΔH', curve: 6, labelT: 0.58, labelDy: 10 },
+  { from: 'mole', to: 'thermo', label: 'Δn_g & ΔH', curve: -18, labelT: 0.62, labelDy: -8 },
+  { from: 'redox', to: 'eqm', label: 'Double titration', curve: 14, labelT: 0.48, labelDy: 10 },
+  { from: 'redox', to: 'electro', label: 'e⁻ transfer & E°', curve: -24, labelT: 0.48, labelDy: -10 },
   { from: 'atom', to: 'kinetics', label: 'hν & E_a', curve: -36, labelT: 0.5, labelDy: -10 },
   { from: 'solutions', to: 'eqm', label: 'van ’t Hoff i, α', curve: 26, labelT: 0.5, labelDy: 10 },
   { from: 'thermo', to: 'eqm', label: 'ΔG° = −RT ln K', curve: -26, labelT: 0.52 },
@@ -100,9 +106,11 @@ const INORGANIC_EDGES: EdgeDef[] = [
   { from: 'periodic', to: 'pblock', label: 'Inert pair', curve: 34, labelT: 0.48, labelDy: 10 },
   { from: 'periodic', to: 'dfblock', label: 'Lanthanoid contr.', curve: -10, labelT: 0.52, labelDy: -8 },
   { from: 'bonding', to: 'pblock', label: 'VSEPR & Bent rule', curve: -26, labelT: 0.54, labelDy: 4 },
-  { from: 'bonding', to: 'coordination', label: 'VBT & back-bond', curve: 32, labelT: 0.52, labelDy: 18 },
+  { from: 'bonding', to: 'coordination', label: 'VBT & back-bond', curve: 28, labelT: 0.52, labelDy: 16 },
   { from: 'pblock', to: 'dfblock', label: 'Oxoacids & redox', curve: 18, labelT: 0.5, labelDy: 8 },
   { from: 'dfblock', to: 'coordination', label: 'dⁿ, CFT & color', curve: -24, labelT: 0.5, labelDy: -8 },
+  { from: 'dfblock', to: 'poc', label: 'Flame & bead', curve: -26, labelT: 0.5, labelDy: -10 },
+  { from: 'coordination', to: 'poc', label: 'DMG & brown ring', curve: 26, labelT: 0.5, labelDy: 12 },
 ];
 
 const ORGANIC_EDGES: EdgeDef[] = [
@@ -118,6 +126,8 @@ const ORGANIC_EDGES: EdgeDef[] = [
   { from: 'ape', to: 'akc', label: 'PCC / KMnO₄ ox.', curve: 14, labelT: 0.5, labelDy: 0 },
   { from: 'akc', to: 'am', label: 'HBD & Gabriel', curve: 24, labelT: 0.52, labelDy: 14 },
   { from: 'ape', to: 'am', label: 'Ar-OH vs Ar-NH₂', curve: -24, labelT: 0.52, labelDy: -14 },
+  { from: 'ape', to: 'bio', label: 'Sugars & glycosidic', curve: -30, labelT: 0.5, labelDy: -10 },
+  { from: 'am', to: 'bio', label: 'Amino acids & DNA', curve: 24, labelT: 0.52, labelDy: 14 },
 ];
 
 function computeEdgeGeometry(

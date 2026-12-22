@@ -72,6 +72,30 @@ export function pickAdaptiveNextQuestion(
   return unseen[0];
 }
 
+/**
+ * Permutation-safe adaptive selector: picks the best remaining question at targetLevel
+ * strictly within `questions.slice(targetIdx)` and swaps it into `targetIdx`.
+ * Guarantees zero duplicate questions and zero dropped questions across the entire sprint.
+ */
+export function placeAdaptiveQuestionAt(
+  questions: Question[],
+  targetIdx: number,
+  targetLevel: AdaptiveLevel
+): Question[] {
+  if (targetIdx < 0 || targetIdx >= questions.length - 1) return questions;
+  const remaining = questions.slice(targetIdx);
+  const candidate = pickAdaptiveNextQuestion(remaining, new Set(), targetLevel);
+  if (!candidate) return questions;
+  const relIdx = remaining.findIndex((q) => q.id === candidate.id);
+  if (relIdx <= 0) return questions;
+  const absIdx = targetIdx + relIdx;
+  const copy = [...questions];
+  const temp = copy[targetIdx];
+  copy[targetIdx] = copy[absIdx];
+  copy[absIdx] = temp;
+  return copy;
+}
+
 export interface CrunchTask {
   id: string;
   dayOffset: number; // 0 = Today
@@ -291,6 +315,7 @@ const PINS_KEY = 'grit_pinned_tools_v1';
 const SIDEBAR_KEY = 'grit_sidebar_layout_v1';
 const LANG_KEY = 'grit_ui_lang_v1';
 const CRUNCH_DONE_KEY = 'grit_crunch_done_v1';
+const ADAPTIVE_KEY = 'grit_adaptive_sprints_v1';
 
 export const DEFAULT_PINNED_TOOLS: PinnableToolId[] = [
   'labs',
@@ -365,6 +390,22 @@ export function loadCrunchDone(): string[] {
 export function saveCrunchDone(ids: string[]): void {
   try {
     localStorage.setItem(CRUNCH_DONE_KEY, JSON.stringify(ids));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadAdaptivePref(): boolean {
+  try {
+    return localStorage.getItem(ADAPTIVE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveAdaptivePref(enabled: boolean): void {
+  try {
+    localStorage.setItem(ADAPTIVE_KEY, enabled ? '1' : '0');
   } catch {
     // ignore
   }

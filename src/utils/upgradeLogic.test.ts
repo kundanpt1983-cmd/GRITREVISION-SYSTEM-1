@@ -7,6 +7,7 @@ import {
   computeNextAdaptiveLevel,
   getQuestionDifficulty,
   pickAdaptiveNextQuestion,
+  placeAdaptiveQuestionAt,
   unifiedSearch,
 } from './upgradeLogic';
 
@@ -50,6 +51,29 @@ test('getQuestionDifficulty and pickAdaptiveNextQuestion match target level', ()
 
   const fallback = pickAdaptiveNextQuestion([easy, hard], new Set(['e1']), 'medium');
   assert.equal(fallback?.id, hard.id);
+});
+
+test('placeAdaptiveQuestionAt swaps in-place with zero duplicates and preserves full chapter pool', () => {
+  const e1 = makeQ('e1', 'rapid', null);
+  const e2 = makeQ('e2', 'rapid', null);
+  const m1 = makeQ('m1', 'rapid', 'arrhenius');
+  const h1 = makeQ('h1', 'nta', null);
+  const pool = [e1, e2, m1, h1];
+
+  const after1 = placeAdaptiveQuestionAt(pool, 0, 'medium');
+  assert.equal(after1[0].id, 'm1');
+  assert.equal(after1.length, pool.length);
+  assert.deepEqual(
+    after1.map((q) => q.id).sort(),
+    pool.map((q) => q.id).sort()
+  );
+
+  // Swap strictly within remaining slice (index >= 1) — never touches index 0
+  const after2 = placeAdaptiveQuestionAt(after1, 1, 'hard');
+  assert.equal(after2[0].id, 'm1');
+  assert.equal(after2[1].id, 'h1');
+  assert.equal(after2.length, pool.length);
+  assert.equal(new Set(after2.map((q) => q.id)).size, pool.length);
 });
 
 test('buildCrunchPlan prioritizes weak bank and spans exam countdown days', () => {

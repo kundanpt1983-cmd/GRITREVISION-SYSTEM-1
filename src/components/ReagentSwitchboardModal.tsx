@@ -14,6 +14,7 @@ import {
 } from '../data/reagentSwitchboard';
 import { CH_MAP } from '../data/questionBank';
 import { filterReagents, getReagentMatchingQuestions } from '../utils/organicDrills';
+import { ChemText } from './ChemText';
 
 interface ReagentSwitchboardModalProps {
   open: boolean;
@@ -84,11 +85,11 @@ export function ReagentSwitchboardModal({
       aria-label="Organic Reagent Switchboard"
     >
       <div
-        className="w-full max-w-5xl max-h-[90vh] flex flex-col rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl overflow-hidden"
+        className="w-full max-w-5xl max-h-[90vh] flex flex-col rounded-xl border border-[var(--line)] bg-[var(--surface)] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-[var(--border)] bg-[var(--surface-2)]">
+        <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-[var(--line)] bg-[var(--surface-2)]">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
               <FlaskConical className="w-4 h-4" />
@@ -115,7 +116,7 @@ export function ReagentSwitchboardModal({
         </div>
 
         {/* Search + Category Filter Bar */}
-        <div className="px-4 sm:px-5 py-3 border-b border-[var(--border)] bg-[var(--surface)] flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <div className="px-4 sm:px-5 py-3 border-b border-[var(--line)] bg-[var(--surface)] flex flex-col sm:flex-row sm:items-center gap-2.5">
           <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -123,7 +124,7 @@ export function ReagentSwitchboardModal({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search reagent, substrate, or trap (e.g. DIBAL, PCC, Hinsberg, ester)..."
-              className="w-full pl-9 pr-8 py-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              className="w-full pl-9 pr-8 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg)] text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               autoFocus
             />
             {query && (
@@ -148,7 +149,7 @@ export function ReagentSwitchboardModal({
                   className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer whitespace-nowrap ${
                     active
                       ? 'bg-[var(--ink)] text-[var(--surface)] border-[var(--ink)]'
-                      : 'border-[var(--border)] text-[var(--ink-2)] hover:border-[var(--border-2)] hover:text-[var(--ink)]'
+                      : 'border-[var(--line)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {c.label}
@@ -161,7 +162,7 @@ export function ReagentSwitchboardModal({
         {/* Body: Left Rail + Right Detail */}
         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
           {/* Reagent selector list */}
-          <div className="md:w-64 lg:w-72 border-b md:border-b-0 md:border-r border-[var(--border)] overflow-x-auto md:overflow-y-auto shrink-0 bg-[var(--bg)]">
+          <div className="md:w-64 lg:w-72 border-b md:border-b-0 md:border-r border-[var(--line)] overflow-x-auto md:overflow-y-auto shrink-0 bg-[var(--bg)]">
             {filtered.length === 0 ? (
               <div className="p-4 text-xs text-[var(--muted)]">
                 No reagents match “{query}”.
@@ -184,7 +185,7 @@ export function ReagentSwitchboardModal({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-xs sm:text-[13px] font-bold text-[var(--ink)] whitespace-nowrap">
-                          {r.formula}
+                          <ChemText text={r.formula} />
                         </span>
                         <span className="font-mono text-[10px] text-[var(--muted)]">
                           {matchCount}Q
@@ -206,9 +207,9 @@ export function ReagentSwitchboardModal({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-lg sm:text-xl font-bold text-[var(--ink)]">
-                    {activeReagent.formula}
+                    <ChemText text={activeReagent.formula} />
                   </span>
-                  <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded border border-[var(--border)] text-[var(--ink-2)] bg-[var(--surface-2)]">
+                  <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded border border-[var(--line)] text-[var(--ink-2)] bg-[var(--surface-2)]">
                     {activeReagent.category}
                   </span>
                 </div>
@@ -243,16 +244,16 @@ export function ReagentSwitchboardModal({
                   Red-Pen Exam Trap
                 </div>
                 <p className="text-xs sm:text-sm text-[var(--ink)] leading-relaxed mt-0.5">
-                  {uiLang === 'hi' ? activeReagent.trapHi : activeReagent.trap}
+                  <ChemText text={uiLang === 'hi' ? activeReagent.trapHi : activeReagent.trap} />
                 </p>
               </div>
             </div>
 
             {/* Substrate -> Product Table */}
-            <div className="rounded-lg border border-[var(--border)] overflow-x-auto">
+            <div className="rounded-lg border border-[var(--line)] overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
                 <thead>
-                  <tr className="bg-[var(--surface-2)] border-b border-[var(--border)] text-[10px] font-mono uppercase tracking-wider text-[var(--muted)]">
+                  <tr className="bg-[var(--surface-2)] border-b border-[var(--line)] text-[10px] font-mono uppercase tracking-wider text-[var(--muted)]">
                     <th className="py-2.5 px-3">Substrate</th>
                     <th className="py-2.5 px-3">Outcome / Product</th>
                     <th className="py-2.5 px-3">Key Note</th>
@@ -263,15 +264,17 @@ export function ReagentSwitchboardModal({
                   {activeReagent.rows.map((row, idx) => (
                     <tr
                       key={`${activeReagent.id}-${idx}`}
-                      className="border-b last:border-b-0 border-[var(--border)] hover:bg-[var(--surface-2)]/50 transition"
+                      className="border-b last:border-b-0 border-[var(--line)] hover:bg-[var(--surface-2)]/50 transition"
                     >
                       <td className="py-2.5 px-3 font-medium text-[var(--ink)] whitespace-nowrap">
-                        {row.substrate}
+                        <ChemText text={row.substrate} />
                       </td>
                       <td className="py-2.5 px-3 font-mono text-emerald-700 dark:text-emerald-300 font-semibold">
-                        {row.product}
+                        <ChemText text={row.product} />
                       </td>
-                      <td className="py-2.5 px-3 text-[var(--ink-2)]">{row.note}</td>
+                      <td className="py-2.5 px-3 text-[var(--ink-2)]">
+                        <ChemText text={row.note} />
+                      </td>
                       <td className="py-2.5 px-3 text-[11px] text-[var(--muted)] hidden sm:table-cell whitespace-nowrap">
                         {CH_MAP[row.ch]?.short || row.ch}
                       </td>

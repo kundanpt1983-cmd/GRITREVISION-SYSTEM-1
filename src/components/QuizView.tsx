@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  Activity,
   Bookmark,
   Calculator,
+  ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
@@ -123,6 +125,7 @@ export function QuizView({
   const [examTool, setExamTool] = useState<'none' | 'calc' | 'scratch'>('none');
   const [scratchMap, setScratchMap] = useState<Record<string, string>>({});
   const [speakingCoach, setSpeakingCoach] = useState(false);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   // AI Doubt Coach state (reset per question)
   const [coachLang, setCoachLang] = useState<CoachLang>('en');
@@ -416,8 +419,37 @@ export function QuizView({
 
       {/* Main 2-Column Workspace */}
       <div className="flex-1 max-w-[1440px] w-full mx-auto px-4 py-5 grid gap-6 lg:grid-cols-12">
-        {/* Left Question Column */}
-        <section className="lg:col-span-8 xl:col-span-9 flex flex-col space-y-5 pb-20 lg:pb-6">
+        {/* Left Question Column (supports horizontal touch swipe on mobile) */}
+        <section
+          className="lg:col-span-8 xl:col-span-9 flex flex-col space-y-5 pb-24 lg:pb-6"
+          onTouchStart={(e) => {
+            const target = e.target as HTMLElement | null;
+            if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'CANVAS')) {
+              swipeStartRef.current = null;
+              return;
+            }
+            const t = e.touches[0];
+            if (t) swipeStartRef.current = { x: t.clientX, y: t.clientY };
+          }}
+          onTouchEnd={(e) => {
+            const start = swipeStartRef.current;
+            swipeStartRef.current = null;
+            if (!start) return;
+            const t = e.changedTouches[0];
+            if (!t) return;
+            const dx = t.clientX - start.x;
+            const dy = t.clientY - start.y;
+            if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+            if (dx < 0) {
+              // Swipe left → next / skip
+              if (isAnswered) onSaveNext();
+              else onSkip();
+            } else if (dx > 0 && isBlind && onJumpToQuestion && session.idx > 0) {
+              // Swipe right → previous (in Blind Exam revisit mode)
+              onJumpToQuestion(session.idx - 1);
+            }
+          }}
+        >
           {/* Question Metadata & Pace Bar */}
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[var(--muted)] tabular-nums">
@@ -440,6 +472,27 @@ export function QuizView({
                     <span aria-hidden="true">·</span>
                     <span className="text-[var(--sigt)] font-semibold">
                       {q.ntaType || 'NTA Trap'}
+                    </span>
+                  </>
+                )}
+                {session.adaptive && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span
+                      data-testid="quiz-adaptive-badge"
+                      className={`inline-flex items-center gap-1 font-semibold ${
+                        (session.adaptiveLevel ?? 'medium') === 'hard'
+                          ? 'text-[var(--sigt)]'
+                          : (session.adaptiveLevel ?? 'medium') === 'easy'
+                          ? 'text-[var(--ok-text)]'
+                          : 'text-[var(--chem)]'
+                      }`}
+                      title="Live adaptive difficulty adjusts after each answer"
+                    >
+                      <Activity className="w-3 h-3" />
+                      Adaptive ·{' '}
+                      {(session.adaptiveLevel ?? 'medium').charAt(0).toUpperCase() +
+                        (session.adaptiveLevel ?? 'medium').slice(1)}
                     </span>
                   </>
                 )}
@@ -1064,8 +1117,8 @@ export function QuizView({
         </aside>
       </div>
 
-      {/* Sticky Action Bar */}
-      <div className="sticky bottom-0 z-30 border-t border-[var(--line)] bg-[var(--paper)]/95 backdrop-blur-sm">
+      {/* Desktop Sticky Action Bar */}
+      <div className="hidden sm:block sticky bottom-0 z-30 border-t border-[var(--line)] bg-[var(--paper)]/95 backdrop-blur-sm">
         <div className="max-w-[1440px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -1099,6 +1152,62 @@ export function QuizView({
             className="btn-tactile px-4 py-2 rounded-lg text-xs font-semibold bg-[var(--sigt)] text-white hover:opacity-90 cursor-pointer"
           >
             Submit Test
+          </button>
+        </div>
+      </div>
+
+      {/* One-Handed Mobile Bottom Thumb Bar */}
+      <div
+        data-testid="mobile-quiz-bar"
+        className="sm:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--line)] bg-[var(--paper)]/96 backdrop-blur-md px-2.5 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))]"
+      >
+        <div className="grid grid-cols-4 gap-1.5 items-stretch">
+          <button
+            type="button"
+            onClick={() => {
+              if (isBlind && onJumpToQuestion && session.idx > 0) {
+                onJumpToQuestion(session.idx - 1);
+              } else {
+                onFlagNext();
+              }
+            }}
+            className="h-11 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold active:scale-95 transition cursor-pointer"
+          >
+            {isBlind && onJumpToQuestion && session.idx > 0 ? (
+              <>
+                <ChevronLeft className="w-4 h-4" />
+                <span>Prev</span>
+              </>
+            ) : (
+              <>
+                <Flag className="w-4 h-4 text-[var(--rev-border)]" />
+                <span>Flag</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onSkip}
+            className="h-11 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold active:scale-95 transition cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" />
+            <span>Skip</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmSubmit(true)}
+            className="h-11 rounded-xl border border-[var(--sigt)]/40 bg-[var(--selected)] text-[var(--sigt)] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold active:scale-95 transition cursor-pointer"
+          >
+            <span className="font-mono text-[11px] font-bold">END</span>
+            <span>Submit</span>
+          </button>
+          <button
+            type="button"
+            onClick={onSaveNext}
+            className="h-11 rounded-xl bg-[var(--ink)] text-[var(--paper)] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold active:scale-95 transition cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" />
+            <span>{isLast ? 'Finish' : 'Next'}</span>
           </button>
         </div>
       </div>
