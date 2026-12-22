@@ -1,6 +1,6 @@
 {
   "name": "GRIT Chemistry CBT",
-  "description": "Multi-student Physical, Inorganic & Organic Chemistry Mind Map CBT revision lab (20 chapters, 1,098 MCQs & numericals, 45 diagrams) with Google Sign-In and cloud progress sync.",
+  "description": "Precision JEE Chemistry Mind Map CBT: 20 chapters (7 Physical, 5 Inorganic, 8 Organic), 1,088 MCQs + 10 numericals, 45 SVG diagrams, Reagent & Inorganic Switchboards, and Google cloud sync.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

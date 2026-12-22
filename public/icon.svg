@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="GRIT Physical Chemistry">
-  <rect width="512" height="512" rx="108" fill="#17171b"/>
-  <polygon points="256,88 401,172 401,340 256,424 111,340 111,172" fill="none" stroke="#c8320a" stroke-width="22" stroke-linejoin="round"/>
-  <circle cx="256" cy="256" r="68" fill="none" stroke="#fbfaf8" stroke-width="14" opacity="0.28"/>
-  <text x="256" y="294" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="148" fill="#fbfaf8">G</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="GRIT Chemistry CBT">
+  <rect width="512" height="512" rx="112" fill="#161412"/>
+  <polygon points="256,84 405,170 405,342 256,428 107,342 107,170" fill="none" stroke="#f7f3eb" stroke-width="26" stroke-linejoin="round" opacity="0.94"/>
+  <polygon points="256,172 329,214 329,298 256,340 183,298 183,214" fill="none" stroke="#c4341e" stroke-width="24" stroke-linejoin="round"/>
+  <line x1="256" y1="256" x2="380" y2="256" stroke="#c4341e" stroke-width="28" stroke-linecap="round"/>
+  <circle cx="256" cy="256" r="26" fill="#f7f3eb"/>
 </svg>
