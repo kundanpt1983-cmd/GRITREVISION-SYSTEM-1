@@ -1,0 +1,321 @@
+/**
+ * Shared TypeScript types for GRIT Revision System
+ */
+
+export type ChapterId =
+  | 'kinetics'
+  | 'mole'
+  | 'atom'
+  | 'thermo'
+  | 'eqm'
+  | 'solutions'
+  | 'electro';
+
+export interface ChapterMeta {
+  id: ChapterId;
+  name: string;
+  short: string;
+  videoId: string;
+  dur: string;
+  accent: string;
+}
+
+export type QuestionStyle = 'rapid' | 'nta';
+
+export interface Question {
+  id: string;
+  ch: ChapterId;
+  box: string;
+  style: QuestionStyle;
+  ntaType: string | null;
+  qType?: 'mcq' | 'numeric';
+  numericAns?: number;
+  numericTolerance?: number;
+  isCustom?: boolean;
+  ts: number;
+  tsLabel: string;
+  svg: string | null;
+  q: string;
+  opts: string[];
+  ans: number;
+  exp: string;
+  redPen: string;
+}
+
+export interface MasteredEntry {
+  ts: number;
+  lvl: number;
+}
+
+export interface WeakEntry {
+  streak: number;
+  tag: string;
+  ts: number;
+}
+
+export interface ChapterHistoryEntry {
+  acc: number;
+  right: number;
+  total: number;
+  jee: number;
+  ts: number;
+}
+
+export interface StudentProgress {
+  mastered: Record<string, MasteredEntry>;
+  weak: Record<string, WeakEntry>;
+  history: Record<string, ChapterHistoryEntry>;
+}
+
+export type ExamMode = 'instant' | 'blind';
+export type QuestionFilter = 'all' | 'rapid' | 'nta';
+
+export type StudentClass = '' | '11th' | '12th' | 'Dropper';
+export type TargetExam = '' | 'JEE Main' | 'JEE Advanced' | 'NEET';
+
+export interface StudentDetails {
+  nickname: string;
+  studentClass: StudentClass;
+  targetExam: TargetExam;
+  attemptYear: string;
+  attemptSession: string;
+  examDate: string; // YYYY-MM-DD
+  coaching: string;
+  dailyGoal: number; // 5..200
+  targetScore: number; // 4..28
+  bio: string;
+  batchCode?: string;
+}
+
+export interface StudyStreak {
+  current: number;
+  longest: number;
+  lastActiveDate: string; // YYYY-MM-DD
+  todayCount: number;
+  todayDate: string; // YYYY-MM-DD
+}
+
+export interface StudentPreferences {
+  darkMode: boolean;
+  autoNext: boolean;
+  hideScore: boolean;
+  soundEnabled: boolean;
+  examMode: ExamMode;
+  qFontSize: number;
+}
+
+export interface StudentStats {
+  masteredCount: number;
+  weakCount: number;
+  dueCount: number;
+  totalSprints: number;
+  safeMarks: number;
+}
+
+export interface StudentProfile {
+  uid: string;
+  displayName: string;
+  email: string;
+  photoURL: string;
+  autoBackup: boolean;
+  profileCompleted: boolean;
+  studentProfile: StudentDetails;
+  streak: StudyStreak;
+  preferences: StudentPreferences;
+  stats: StudentStats;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface AdminConfig {
+  announcement: string;
+  showAnnouncement: boolean;
+  defaultExamDate: string;
+  defaultDailyGoal: number;
+  updatedBy: string;
+  updatedAtMs?: number;
+}
+
+export interface WeeklyChallenge {
+  title: string;
+  chapterIds: ChapterId[];
+  questionCount: number;
+  timeLimitMin: number;
+  styleFilter: QuestionFilter | 'numeric';
+  active: boolean;
+  note: string;
+  updatedBy: string;
+  updatedAtMs?: number;
+}
+
+export interface CustomQuestionInput {
+  id: string;
+  ch: ChapterId;
+  box: string;
+  style: QuestionStyle;
+  qType: 'mcq' | 'numeric';
+  q: string;
+  opts: string[];
+  ans: number;
+  numericAns: number | null;
+  numericTolerance: number | null;
+  exp: string;
+  redPen: string;
+}
+
+export interface OwnerProfile {
+  name: string;
+  role: string;
+  photo: string;
+  location: string;
+  email: string;
+  experience: string;
+  bio: string;
+  storyOrigin: string;
+  storyMethod: string;
+  storyBuild: string;
+  contactNote: string;
+  updatedBy: string;
+  updatedAtMs?: number;
+}
+
+export type ConfidenceLevel = 'low' | 'med' | 'high';
+
+export interface AnswerRecord {
+  chosen: number;
+  numericInput?: string;
+  correct: boolean;
+  timeSec: number;
+  slow: boolean;
+  tag: string | null;
+  streakMsg: string;
+  confidence?: ConfidenceLevel;
+}
+
+export interface SprintRecord {
+  id?: string;
+  uid: string;
+  title: string;
+  modeId: string;
+  blind: boolean;
+  total: number;
+  right: number;
+  wrong: number;
+  skipped: number;
+  slowCount: number;
+  jeeScore: number;
+  maxScore: number;
+  accuracy: number;
+  avgPaceSec: number;
+  completedAt: unknown;
+  completedAtMs?: number;
+}
+
+export type BackupReason =
+  | 'manual'
+  | 'auto_sprint'
+  | 'pre_restore'
+  | 'pre_reset'
+  | 'import';
+
+export interface BackupSnapshot {
+  id?: string;
+  uid: string;
+  label: string;
+  reason: BackupReason;
+  masteredCount: number;
+  weakCount: number;
+  safeMarks: number;
+  snapshot: StudentProgress;
+  createdAt: unknown;
+  createdAtMs?: number;
+}
+
+export interface ActiveSession {
+  title: string;
+  modeId: string;
+  blind: boolean;
+  questions: Question[];
+  idx: number;
+  answers: Record<string, AnswerRecord>;
+  skipped: Set<string>;
+  flagged: Set<string>;
+  eliminated: Record<string, Set<number>>;
+  remainingSec: number;
+  qStartMs: number;
+  paceLeft: number;
+}
+
+export interface StudentNote {
+  questionId: string;
+  note: string;
+  updatedAtMs: number;
+}
+
+export interface LeaderboardEntry {
+  uid: string;
+  nickname: string;
+  avatar: string;
+  targetExam: TargetExam;
+  safeMarks: number;
+  masteredCount: number;
+  streak: number;
+  weekKey: string;
+  weekSolved: number;
+  updatedAtMs?: number;
+}
+
+export interface SerializedSession {
+  title: string;
+  modeId: string;
+  blind: boolean;
+  questionIds: string[];
+  idx: number;
+  answers: Record<string, AnswerRecord>;
+  skipped: string[];
+  flagged: string[];
+  eliminated: Record<string, number[]>;
+  remainingSec: number;
+  savedAtMs: number;
+}
+
+export type DuelStatus = 'waiting' | 'active' | 'finished';
+
+export interface DuelPlayer {
+  uid: string;
+  name: string;
+  avatar: string;
+  score: number;
+  correct: number;
+  answered: number;
+  totalTimeSec: number;
+  finished: boolean;
+  picks: Record<string, number>;
+}
+
+export interface DuelRoom {
+  code: string;
+  status: DuelStatus;
+  hostUid: string;
+  guestUid: string | null;
+  chapterId: ChapterId | 'all';
+  questionIds: string[];
+  timePerQSec: number;
+  startedAtMs: number | null;
+  players: Record<string, DuelPlayer>;
+  updatedAtMs?: number;
+}
+
+export type AppView =
+  | 'hub'
+  | 'quiz'
+  | 'redpen'
+  | 'results'
+  | 'backups'
+  | 'profile'
+  | 'admin'
+  | 'about'
+  | 'insights'
+  | 'labs'
+  | 'duel';
+export type SyncState = 'idle' | 'syncing' | 'synced' | 'error' | 'local';

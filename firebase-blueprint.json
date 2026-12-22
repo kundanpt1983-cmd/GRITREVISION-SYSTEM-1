@@ -1,0 +1,269 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Student account record containing profile onboarding details, avatar, daily streak, preferences, and cached revision metrics. Owner-editable; readable by owner and verified admin (kundanpt1983@gmail.com).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "autoBackup": {
+          "type": "boolean"
+        },
+        "profileCompleted": {
+          "type": "boolean"
+        },
+        "studentProfile": {
+          "type": "object",
+          "description": "Extended student profile (nickname, studentClass, targetExam, attemptYear, attemptSession, examDate, coaching, dailyGoal, targetScore, bio)."
+        },
+        "streak": {
+          "type": "object",
+          "description": "Daily goal and study streak tracker (current, longest, lastActiveDate, todayCount, todayDate)."
+        },
+        "preferences": {
+          "type": "object",
+          "description": "Study UI preferences (darkMode, autoNext, hideScore, soundEnabled, examMode, qFontSize)."
+        },
+        "stats": {
+          "type": "object",
+          "description": "Cached summary counters (masteredCount, weakCount, dueCount, totalSprints, safeMarks)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "autoBackup",
+        "profileCompleted",
+        "studentProfile",
+        "streak",
+        "preferences",
+        "stats",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminConfig": {
+      "title": "AdminConfig",
+      "description": "Global platform announcement and default study targets managed exclusively by kundanpt1983@gmail.com.",
+      "type": "object",
+      "properties": {
+        "announcement": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "showAnnouncement": {
+          "type": "boolean"
+        },
+        "defaultExamDate": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "defaultDailyGoal": {
+          "type": "integer"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "announcement",
+        "showAnnouncement",
+        "defaultExamDate",
+        "defaultDailyGoal",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "OwnerProfile": {
+      "title": "OwnerProfile",
+      "description": "Public About Website Owner card and creation story stored at /admin_config/owner, editable exclusively by kundanpt1983@gmail.com.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "maxLength": 120 },
+        "photo": { "type": "string", "maxLength": 150000 },
+        "location": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 254 },
+        "experience": { "type": "string", "maxLength": 120 },
+        "bio": { "type": "string", "maxLength": 600 },
+        "storyOrigin": { "type": "string", "maxLength": 800 },
+        "storyMethod": { "type": "string", "maxLength": 800 },
+        "storyBuild": { "type": "string", "maxLength": 800 },
+        "contactNote": { "type": "string", "maxLength": 240 },
+        "updatedBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "role",
+        "photo",
+        "location",
+        "email",
+        "experience",
+        "bio",
+        "storyOrigin",
+        "storyMethod",
+        "storyBuild",
+        "contactNote",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "StudentProgress": {
+      "title": "StudentProgress",
+      "description": "Active revision progress for a student across all 450 MCQs.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mastered": { "type": "object" },
+        "weak": { "type": "object" },
+        "history": { "type": "object" },
+        "version": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "mastered", "weak", "history", "version", "updatedAt"]
+    },
+    "SprintRecord": {
+      "title": "SprintRecord",
+      "description": "Immutable historical record of a completed quiz sprint attempt.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "modeId": { "type": "string", "maxLength": 64 },
+        "blind": { "type": "boolean" },
+        "total": { "type": "integer" },
+        "right": { "type": "integer" },
+        "wrong": { "type": "integer" },
+        "skipped": { "type": "integer" },
+        "slowCount": { "type": "integer" },
+        "jeeScore": { "type": "integer" },
+        "maxScore": { "type": "integer" },
+        "accuracy": { "type": "integer" },
+        "avgPaceSec": { "type": "integer" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "title", "modeId", "blind", "total", "right", "wrong", "skipped",
+        "slowCount", "jeeScore", "maxScore", "accuracy", "avgPaceSec", "completedAt"
+      ]
+    },
+    "BackupSnapshot": {
+      "title": "BackupSnapshot",
+      "description": "Immutable point-in-time cloud backup snapshot of a student's complete revision progress.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "maxLength": 100 },
+        "reason": {
+          "type": "string",
+          "enum": ["manual", "auto_sprint", "pre_restore", "pre_reset", "import"]
+        },
+        "masteredCount": { "type": "integer" },
+        "weakCount": { "type": "integer" },
+        "safeMarks": { "type": "integer" },
+        "snapshot": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "label", "reason", "masteredCount", "weakCount", "safeMarks", "snapshot", "createdAt"
+      ]
+    },
+    "StudentNote": {
+      "title": "StudentNote",
+      "description": "Private MCQ bookmark and personal doubt note belonging strictly to userId.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "questionId": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "note": { "type": "string", "maxLength": 600 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "questionId", "note", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Opt-in weekly leaderboard entry containing NO PII (only nickname, avatar preset/photo, target exam, safe marks, streak, and weekly solved count).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nickname": { "type": "string", "maxLength": 40 },
+        "avatar": { "type": "string", "maxLength": 500 },
+        "targetExam": { "type": "string", "enum": ["", "JEE Main", "JEE Advanced", "NEET"] },
+        "safeMarks": { "type": "integer" },
+        "masteredCount": { "type": "integer" },
+        "streak": { "type": "integer" },
+        "weekKey": { "type": "string", "maxLength": 16 },
+        "weekSolved": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "nickname", "avatar", "targetExam", "safeMarks", "masteredCount", "streak", "weekKey", "weekSolved", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admin_config/{configId}": {
+      "schema": { "$ref": "#/entities/AdminConfig" },
+      "description": "Singleton global platform settings (configId='settings'), readable by verified users and writable only by kundanpt1983@gmail.com."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Student profile, onboarding details, daily streak, preferences, and cached revision counters."
+    },
+    "/users/{userId}/progress/{progressId}": {
+      "schema": { "$ref": "#/entities/StudentProgress" },
+      "description": "Active student progress document stored at progressId='current'."
+    },
+    "/users/{userId}/sprints/{sprintId}": {
+      "schema": { "$ref": "#/entities/SprintRecord" },
+      "description": "Subcollection of completed quiz sprint attempts belonging strictly to userId."
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/BackupSnapshot" },
+      "description": "Subcollection of immutable point-in-time cloud backup snapshots belonging strictly to userId."
+    },
+    "/users/{userId}/notes/{questionId}": {
+      "schema": { "$ref": "#/entities/StudentNote" },
+      "description": "Private MCQ bookmarks and personal doubt notes belonging strictly to userId."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Opt-in weekly leaderboard entries readable by verified signed-in users and writable strictly by the owning user."
+    }
+  }
+}

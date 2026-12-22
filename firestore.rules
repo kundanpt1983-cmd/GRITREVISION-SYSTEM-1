@@ -1,0 +1,479 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL HELPERS ====================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'kundanpt1983@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // ==================== ENTITY VALIDATION BLUEPRINTS ====================
+    function isValidPreferences(prefs) {
+      return prefs is map
+        && prefs.keys().hasAll(['darkMode', 'autoNext', 'hideScore', 'soundEnabled', 'examMode', 'qFontSize'])
+        && prefs.keys().hasOnly(['darkMode', 'autoNext', 'hideScore', 'soundEnabled', 'examMode', 'qFontSize'])
+        && prefs.darkMode is bool
+        && prefs.autoNext is bool
+        && prefs.hideScore is bool
+        && prefs.soundEnabled is bool
+        && prefs.examMode in ['instant', 'blind']
+        && prefs.qFontSize is int
+        && prefs.qFontSize >= 15
+        && prefs.qFontSize <= 30;
+    }
+
+    function isValidStats(stats) {
+      return stats is map
+        && stats.keys().hasAll(['masteredCount', 'weakCount', 'dueCount', 'totalSprints', 'safeMarks'])
+        && stats.keys().hasOnly(['masteredCount', 'weakCount', 'dueCount', 'totalSprints', 'safeMarks'])
+        && stats.masteredCount is int && stats.masteredCount >= 0 && stats.masteredCount <= 1000
+        && stats.weakCount is int && stats.weakCount >= 0 && stats.weakCount <= 1000
+        && stats.dueCount is int && stats.dueCount >= 0 && stats.dueCount <= 1000
+        && stats.totalSprints is int && stats.totalSprints >= 0 && stats.totalSprints <= 100000
+        && stats.safeMarks is int && stats.safeMarks >= 0 && stats.safeMarks <= 28;
+    }
+
+    function isValidStudentDetails(details) {
+      return details is map
+        && details.keys().hasAll(['nickname', 'studentClass', 'targetExam', 'attemptYear', 'attemptSession', 'examDate', 'coaching', 'dailyGoal', 'targetScore', 'bio'])
+        && details.keys().hasOnly(['nickname', 'studentClass', 'targetExam', 'attemptYear', 'attemptSession', 'examDate', 'coaching', 'dailyGoal', 'targetScore', 'bio', 'batchCode'])
+        && details.nickname is string && details.nickname.size() <= 40
+        && details.studentClass in ['', '11th', '12th', 'Dropper']
+        && details.targetExam in ['', 'JEE Main', 'JEE Advanced', 'NEET']
+        && details.attemptYear is string && details.attemptYear.size() <= 8
+        && details.attemptSession is string && details.attemptSession.size() <= 40
+        && details.examDate is string && details.examDate.size() <= 16
+        && details.coaching is string && details.coaching.size() <= 100
+        && details.dailyGoal is int && details.dailyGoal >= 5 && details.dailyGoal <= 200
+        && details.targetScore is int && details.targetScore >= 4 && details.targetScore <= 28
+        && details.bio is string && details.bio.size() <= 240
+        && (!('batchCode' in details) || (details.batchCode is string && details.batchCode.size() <= 24));
+    }
+
+    function isValidStreak(streak) {
+      return streak is map
+        && streak.keys().hasAll(['current', 'longest', 'lastActiveDate', 'todayCount', 'todayDate'])
+        && streak.keys().hasOnly(['current', 'longest', 'lastActiveDate', 'todayCount', 'todayDate'])
+        && streak.current is int && streak.current >= 0 && streak.current <= 3650
+        && streak.longest is int && streak.longest >= 0 && streak.longest <= 3650
+        && streak.lastActiveDate is string && streak.lastActiveDate.size() <= 16
+        && streak.todayCount is int && streak.todayCount >= 0 && streak.todayCount <= 5000
+        && streak.todayDate is string && streak.todayDate.size() <= 16;
+    }
+
+    function isValidStudentProfile(data, userId) {
+      return data is map
+        && data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'autoBackup', 'profileCompleted', 'studentProfile', 'streak', 'preferences', 'stats', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'autoBackup', 'profileCompleted', 'studentProfile', 'streak', 'preferences', 'stats', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 254
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.autoBackup is bool
+        && data.profileCompleted is bool
+        && isValidStudentDetails(data.studentProfile)
+        && isValidStreak(data.streak)
+        && isValidPreferences(data.preferences)
+        && isValidStats(data.stats)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminConfig(data) {
+      return data is map
+        && data.keys().hasAll(['announcement', 'showAnnouncement', 'defaultExamDate', 'defaultDailyGoal', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['announcement', 'showAnnouncement', 'defaultExamDate', 'defaultDailyGoal', 'updatedBy', 'updatedAt'])
+        && data.announcement is string && data.announcement.size() <= 280
+        && data.showAnnouncement is bool
+        && data.defaultExamDate is string && data.defaultExamDate.size() <= 16
+        && data.defaultDailyGoal is int && data.defaultDailyGoal >= 5 && data.defaultDailyGoal <= 200
+        && data.updatedBy is string && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWeeklyChallenge(data) {
+      return data is map
+        && data.keys().hasAll(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'active', 'note', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'active', 'note', 'updatedBy', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.chapterIds is list && data.chapterIds.size() >= 1 && data.chapterIds.size() <= 7
+        && data.questionCount is int && data.questionCount >= 5 && data.questionCount <= 60
+        && data.timeLimitMin is int && data.timeLimitMin >= 3 && data.timeLimitMin <= 180
+        && data.styleFilter in ['all', 'rapid', 'nta', 'numeric']
+        && data.active is bool
+        && data.note is string && data.note.size() <= 240
+        && data.updatedBy is string && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomQuestion(data, qId) {
+      return data is map
+        && data.keys().hasAll(['id', 'ch', 'box', 'style', 'qType', 'q', 'opts', 'ans', 'numericAns', 'numericTolerance', 'exp', 'redPen', 'createdBy', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ch', 'box', 'style', 'qType', 'q', 'opts', 'ans', 'numericAns', 'numericTolerance', 'exp', 'redPen', 'createdBy', 'updatedAt'])
+        && data.id is string && data.id == qId && data.id.size() >= 1 && data.id.size() <= 40
+        && data.ch in ['kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro']
+        && data.box is string && data.box.size() >= 1 && data.box.size() <= 100
+        && data.style in ['rapid', 'nta']
+        && data.qType in ['mcq', 'numeric']
+        && data.q is string && data.q.size() >= 5 && data.q.size() <= 1000
+        && data.opts is list && data.opts.size() <= 4
+        && data.ans is int && data.ans >= 0 && data.ans <= 3
+        && (data.numericAns == null || data.numericAns is number)
+        && (data.numericTolerance == null || (data.numericTolerance is number && data.numericTolerance >= 0 && data.numericTolerance <= 100))
+        && data.exp is string && data.exp.size() <= 1200
+        && data.redPen is string && data.redPen.size() <= 400
+        && data.createdBy is string && data.createdBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOwnerProfile(data) {
+      return data is map
+        && data.keys().hasAll(['name', 'role', 'photo', 'location', 'email', 'experience', 'bio', 'storyOrigin', 'storyMethod', 'storyBuild', 'contactNote', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'role', 'photo', 'location', 'email', 'experience', 'bio', 'storyOrigin', 'storyMethod', 'storyBuild', 'contactNote', 'updatedBy', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.role is string && data.role.size() <= 120
+        && data.photo is string && data.photo.size() <= 150000
+        && data.location is string && data.location.size() <= 100
+        && data.email is string && data.email.size() <= 254
+        && data.experience is string && data.experience.size() <= 120
+        && data.bio is string && data.bio.size() <= 600
+        && data.storyOrigin is string && data.storyOrigin.size() <= 800
+        && data.storyMethod is string && data.storyMethod.size() <= 800
+        && data.storyBuild is string && data.storyBuild.size() <= 800
+        && data.contactNote is string && data.contactNote.size() <= 240
+        && data.updatedBy is string && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProgressMaps(mastered, weak, history) {
+      return mastered is map && mastered.size() <= 1000
+        && weak is map && weak.size() <= 1000
+        && history is map && history.size() <= 10;
+    }
+
+    function isValidStudentProgress(data, userId) {
+      return data is map
+        && data.keys().hasAll(['uid', 'mastered', 'weak', 'history', 'version', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'mastered', 'weak', 'history', 'version', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && isValidProgressMaps(data.mastered, data.weak, data.history)
+        && data.version is int && data.version >= 1 && data.version <= 10000000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSprintRecord(data, userId) {
+      return data is map
+        && data.keys().hasAll(['uid', 'title', 'modeId', 'blind', 'total', 'right', 'wrong', 'skipped', 'slowCount', 'jeeScore', 'maxScore', 'accuracy', 'avgPaceSec', 'completedAt'])
+        && data.keys().hasOnly(['uid', 'title', 'modeId', 'blind', 'total', 'right', 'wrong', 'skipped', 'slowCount', 'jeeScore', 'maxScore', 'accuracy', 'avgPaceSec', 'completedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.modeId is string && data.modeId.size() >= 1 && data.modeId.size() <= 64
+        && data.blind is bool
+        && data.total is int && data.total >= 1 && data.total <= 450
+        && data.right is int && data.right >= 0 && data.right <= 450
+        && data.wrong is int && data.wrong >= 0 && data.wrong <= 450
+        && data.skipped is int && data.skipped >= 0 && data.skipped <= 450
+        && data.slowCount is int && data.slowCount >= 0 && data.slowCount <= 450
+        && data.jeeScore is int && data.jeeScore >= -450 && data.jeeScore <= 1800
+        && data.maxScore is int && data.maxScore >= 4 && data.maxScore <= 1800
+        && data.accuracy is int && data.accuracy >= 0 && data.accuracy <= 100
+        && data.avgPaceSec is int && data.avgPaceSec >= 0 && data.avgPaceSec <= 3600
+        && data.completedAt is timestamp;
+    }
+
+    function isValidBackupSnapshot(data, userId) {
+      return data is map
+        && data.keys().hasAll(['uid', 'label', 'reason', 'masteredCount', 'weakCount', 'safeMarks', 'snapshot', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'label', 'reason', 'masteredCount', 'weakCount', 'safeMarks', 'snapshot', 'createdAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 100
+        && data.reason in ['manual', 'auto_sprint', 'pre_restore', 'pre_reset', 'import']
+        && data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 450
+        && data.weakCount is int && data.weakCount >= 0 && data.weakCount <= 450
+        && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 28
+        && data.snapshot is map
+        && data.snapshot.keys().hasAll(['mastered', 'weak', 'history'])
+        && data.snapshot.keys().hasOnly(['mastered', 'weak', 'history'])
+        && isValidProgressMaps(data.snapshot.mastered, data.snapshot.weak, data.snapshot.history)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStudentNote(data, userId, questionId) {
+      return data is map
+        && data.keys().hasAll(['uid', 'questionId', 'note', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'questionId', 'note', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.questionId is string && data.questionId == questionId && data.questionId.size() >= 1 && data.questionId.size() <= 32
+        && data.note is string && data.note.size() <= 600
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data is map
+        && data.keys().hasAll(['uid', 'nickname', 'avatar', 'targetExam', 'safeMarks', 'masteredCount', 'streak', 'weekKey', 'weekSolved', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'nickname', 'avatar', 'targetExam', 'safeMarks', 'masteredCount', 'streak', 'weekKey', 'weekSolved', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 40
+        && data.avatar is string && data.avatar.size() <= 500
+        && data.targetExam in ['', 'JEE Main', 'JEE Advanced', 'NEET']
+        && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 28
+        && data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 450
+        && data.streak is int && data.streak >= 0 && data.streak <= 3650
+        && data.weekKey is string && data.weekKey.size() >= 1 && data.weekKey.size() <= 16
+        && data.weekSolved is int && data.weekSolved >= 0 && data.weekSolved <= 5000
+        && data.updatedAt is timestamp;
+    }
+
+    // ==================== COLLECTION RULES ====================
+
+    // Global platform settings, Weekly Challenge & public About Owner page managed exclusively by admin
+    match /admin_config/{configId} {
+      allow get: if (isVerified() && (configId == 'settings' || configId == 'weekly_challenge')) || configId == 'owner';
+      allow list: if false;
+      allow create: if isAdmin()
+        && incoming().updatedBy == request.auth.token.email
+        && incoming().updatedAt == request.time
+        && (
+          (configId == 'settings' && isValidAdminConfig(incoming()))
+          ||
+          (configId == 'owner' && isValidOwnerProfile(incoming()))
+          ||
+          (configId == 'weekly_challenge' && isValidWeeklyChallenge(incoming()))
+        );
+      allow update: if isAdmin()
+        && incoming().updatedBy == request.auth.token.email
+        && incoming().updatedAt == request.time
+        && (
+          (
+            configId == 'settings'
+            && isValidAdminConfig(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['announcement', 'showAnnouncement', 'defaultExamDate', 'defaultDailyGoal', 'updatedBy', 'updatedAt'])
+          )
+          ||
+          (
+            configId == 'owner'
+            && isValidOwnerProfile(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'photo', 'location', 'email', 'experience', 'bio', 'storyOrigin', 'storyMethod', 'storyBuild', 'contactNote', 'updatedBy', 'updatedAt'])
+          )
+          ||
+          (
+            configId == 'weekly_challenge'
+            && isValidWeeklyChallenge(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'active', 'note', 'updatedBy', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Live Custom MCQs & Numerical Questions authored by Admin
+    match /custom_questions/{questionId} {
+      allow get: if isVerified() && isValidId(questionId);
+      allow list: if isVerified();
+      allow create: if isAdmin()
+        && isValidId(questionId)
+        && isValidCustomQuestion(incoming(), questionId)
+        && incoming().createdBy == request.auth.token.email
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(questionId)
+        && isValidCustomQuestion(incoming(), questionId)
+        && incoming().id == existing().id
+        && incoming().createdBy == request.auth.token.email
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(questionId);
+    }
+
+    // Opt-in Weekly Leaderboard (PII-free: nickname, avatar, exam, marks, streak)
+    match /leaderboard/{userId} {
+      allow get: if isVerified() && isValidId(userId);
+      allow list: if isVerified();
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'avatar', 'targetExam', 'safeMarks', 'masteredCount', 'streak', 'weekKey', 'weekSolved', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // Live 1v1 Friend Quiz Battle Rooms (verified students only, max 2 players)
+    function isValidDuelRoom(data, code) {
+      return data is map
+        && data.keys().hasAll(['code', 'status', 'hostUid', 'guestUid', 'chapterId', 'questionIds', 'timePerQSec', 'startedAtMs', 'players', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'status', 'hostUid', 'guestUid', 'chapterId', 'questionIds', 'timePerQSec', 'startedAtMs', 'players', 'updatedAt'])
+        && data.code is string && data.code == code && data.code.size() == 6
+        && data.status in ['waiting', 'active', 'finished']
+        && data.hostUid is string && isValidId(data.hostUid)
+        && (data.guestUid == null || (data.guestUid is string && isValidId(data.guestUid)))
+        && data.chapterId in ['all', 'kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro']
+        && data.questionIds is list && data.questionIds.size() >= 3 && data.questionIds.size() <= 15
+        && data.timePerQSec is int && data.timePerQSec >= 10 && data.timePerQSec <= 90
+        && (data.startedAtMs == null || data.startedAtMs is number)
+        && data.players is map && data.players.size() >= 1 && data.players.size() <= 2
+        && data.updatedAt is timestamp;
+    }
+
+    match /duel_rooms/{code} {
+      allow get: if isVerified() && isValidId(code);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(code)
+        && isValidDuelRoom(incoming(), code)
+        && incoming().hostUid == request.auth.uid
+        && incoming().status == 'waiting'
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(code)
+        && isValidDuelRoom(incoming(), code)
+        && incoming().code == existing().code
+        && incoming().hostUid == existing().hostUid
+        && incoming().questionIds == existing().questionIds
+        && incoming().updatedAt == request.time
+        && (
+          request.auth.uid == existing().hostUid
+          || request.auth.uid == existing().guestUid
+          || (existing().guestUid == null && incoming().guestUid == request.auth.uid)
+        );
+      allow delete: if isAdmin() && isValidId(code);
+    }
+
+    // Private Student Profile (owner access + admin read access)
+    match /users/{userId} {
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+      allow list: if isAdmin();
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidStudentProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidStudentProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update preferences & display profile
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'autoBackup', 'profileCompleted', 'studentProfile', 'preferences', 'updatedAt'])
+          ||
+          // Action: Sync summary stats & daily streak counters
+          incoming().diff(existing()).affectedKeys().hasOnly(['stats', 'streak', 'updatedAt'])
+          ||
+          // Action: Sync profile migration / combined updates
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'autoBackup', 'profileCompleted', 'studentProfile', 'streak', 'preferences', 'stats', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      // Active Progress Document (progressId == 'current')
+      match /progress/{progressId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId) && isValidId(progressId);
+        allow list: if false;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && progressId == 'current'
+          && isValidStudentProgress(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && progressId == 'current'
+          && isValidStudentProgress(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().version >= existing().version
+          && incoming().diff(existing()).affectedKeys().hasOnly(['mastered', 'weak', 'history', 'version', 'updatedAt'])
+          && hasParentUser(userId);
+        allow delete: if false;
+      }
+
+      // Historical Sprint Attempts (Append-only)
+      match /sprints/{sprintId} {
+        allow get: if isValidId(userId) && isValidId(sprintId) && ((isOwner(userId) && existing().uid == request.auth.uid) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.uid == request.auth.uid) || isAdmin();
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(sprintId)
+          && isValidSprintRecord(incoming(), userId)
+          && incoming().completedAt == request.time
+          && hasParentUser(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(sprintId) && existing().uid == request.auth.uid && hasParentUser(userId);
+      }
+
+      // Point-in-Time Cloud Backup Snapshots (Immutable once created)
+      match /backups/{backupId} {
+        allow get: if isValidId(userId) && isValidId(backupId) && ((isOwner(userId) && existing().uid == request.auth.uid) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.uid == request.auth.uid) || isAdmin();
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(backupId)
+          && isValidBackupSnapshot(incoming(), userId)
+          && incoming().createdAt == request.time
+          && hasParentUser(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(backupId) && existing().uid == request.auth.uid && hasParentUser(userId);
+      }
+
+      // Private MCQ Bookmarks & Doubt Notes
+      match /notes/{questionId} {
+        allow get: if isValidId(userId) && isValidId(questionId) && ((isOwner(userId) && existing().uid == request.auth.uid) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.uid == request.auth.uid) || isAdmin();
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(questionId)
+          && isValidStudentNote(incoming(), userId, questionId)
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(questionId)
+          && isValidStudentNote(incoming(), userId, questionId)
+          && incoming().uid == existing().uid
+          && incoming().questionId == existing().questionId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt'])
+          && hasParentUser(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(questionId) && existing().uid == request.auth.uid && hasParentUser(userId);
+      }
+    }
+  }
+}
