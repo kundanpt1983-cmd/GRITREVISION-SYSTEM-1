@@ -66,9 +66,9 @@ export function StudentGuideVideo({
         tag: 'Intro · 0:12',
         accent: 'var(--sigt)',
         caption:
-          'Hey guys! Main Aarav hoon, JEE aspirant. GRIT mein Physical, Inorganic aur Organic — teeno ek hi calm lab mein milte hain: 20 chapters aur 1,098 questions!',
+          'Hey guys! Main Aarav hoon, JEE aspirant. GRIT mein Physical, Inorganic aur Organic — teeno ek hi calm lab mein milte hain: 23 chapters aur 1,228 questions!',
         narration:
-          'Hey guys! Main Aarav hoon. GRIT mein aapko Physical, Inorganic aur Organic Chemistry teeno ek hi calm revision lab mein milte hain. Total 20 chapters, 1098 questions, aur 45 interactive diagrams.',
+          'Hey guys! Main Aarav hoon. GRIT mein aapko Physical, Inorganic aur Organic Chemistry teeno ek hi calm revision lab mein milte hain. Total 23 chapters, 1228 questions, aur 51 interactive diagrams.',
         tip: 'Tip: Pehle apna sabse weak branch select karke 10-min sprint start karo.',
       },
       {
@@ -108,7 +108,7 @@ export function StudentGuideVideo({
           'Real JEE hall jaisi feel chahiye? Blind Exam mode on karo — instant answer off ho jayega aur end mein exact +4/−1 scorecard milega.',
         narration:
           'Exam hall jaisi real feel ke liye Blind Exam mode on karo. Isme instant feedback band ho jaata hai, strict +4 minus 1 marking hoti hai, aur end mein aapki accuracy aur slow questions dikhte hain.',
-        tip: 'Goal: 20 chapters × 4 marks = 80 safe marks ka map dheere-dheere fill karo.',
+        tip: 'Goal: 23 chapters × 4 marks = 92 safe marks ka map dheere-dheere fill karo.',
       },
       {
         id: 'labs',

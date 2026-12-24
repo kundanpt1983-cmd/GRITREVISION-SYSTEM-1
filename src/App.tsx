@@ -33,6 +33,7 @@ import { ConversionRoadmapModal } from './components/ConversionRoadmapModal';
 import { CrunchPlannerModal } from './components/CrunchPlannerModal';
 import { FlashcardModal } from './components/FlashcardModal';
 import { FormulaSheetModal } from './components/FormulaSheetModal';
+import { GritSplashLoader } from './components/GritSplashLoader';
 import { HubView } from './components/HubView';
 import { InorganicSwitchboardModal } from './components/InorganicSwitchboardModal';
 import { InsightsView } from './components/InsightsView';
@@ -59,6 +60,11 @@ import {
   getDistinguishingTestQuestions,
   getNamedReactionQuestions,
 } from './utils/organicDrills';
+import {
+  clearSplashSeen,
+  markSplashSeen,
+  shouldShowFullSplash,
+} from './utils/landingPosterLogic';
 
 // Code-split heavy labs (Three.js, periodic trends, guided solver) and live duel room
 const LazyLabsView = lazy(() =>
@@ -120,16 +126,31 @@ import {
   upsertLeaderboardEntry,
   type LocalProfileState,
 } from './services/studentStorage';
+import {
+  DEFAULT_FEATURE_FLAGS,
+  fetchAnnouncements,
+  fetchAssignedMocks,
+  fetchBatchAssignments,
+  fetchFeatureFlags,
+  fetchStudentMentorNotes,
+  markMentorNoteRead,
+  submitErrataReport,
+} from './services/adminCommandService';
 import type {
   ActiveSession,
+  AdminAnnouncement,
   AdminConfig,
   AppView,
+  AssignedMock,
   BackupSnapshot,
+  BatchAssignment,
   ChapterId,
   ConfidenceLevel,
   CustomQuestionInput,
   ExamMode,
+  FeatureFlags,
   LeaderboardEntry,
+  MentorNote,
   OwnerProfile,
   Question,
   QuestionFilter,
@@ -144,6 +165,7 @@ import type {
   UiLang,
   WeeklyChallenge,
 } from './types/grit';
+import { filterActiveAnnouncements } from './utils/adminCommandLogic';
 import { playCue } from './utils/audioCue';
 import { isNumericAnswerCorrect, selectMockQuestions } from './utils/examLogic';
 import {
@@ -195,6 +217,13 @@ function formatAuthError(err: unknown): string {
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
+  const [showSplash, setShowSplash] = useState<boolean>(() => {
+    try {
+      return shouldShowFullSplash(window.sessionStorage);
+    } catch {
+      return false;
+    }
+  });
   const [user, setUser] = useState<User | null>(null);
   const [localMode, setLocalMode] = useState<boolean>(() => {
     try {
@@ -231,6 +260,11 @@ export default function App() {
   const [adminStudents, setAdminStudents] = useState<StudentProfile[]>([]);
   const [loadingAdmin, setLoadingAdmin] = useState(false);
   const [savingAdminConfig, setSavingAdminConfig] = useState(false);
+  const [featureFlags, setFeatureFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
+  const [studentAnnouncements, setStudentAnnouncements] = useState<AdminAnnouncement[]>([]);
+  const [studentAssignedMocks, setStudentAssignedMocks] = useState<AssignedMock[]>([]);
+  const [studentBatchAssignments, setStudentBatchAssignments] = useState<BatchAssignment[]>([]);
+  const [studentMentorNotes, setStudentMentorNotes] = useState<MentorNote[]>([]);
 
   const [backups, setBackups] = useState<BackupSnapshot[]>([]);
   const [sprints, setSprints] = useState<SprintRecord[]>([]);
@@ -344,6 +378,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (viewRef.current === 'admin') return;
         e.preventDefault();
         setCmdOpen((prev) => {
           const next = !prev;
@@ -391,6 +426,11 @@ export default function App() {
     void fetchOwnerProfile().then((data) => {
       if (active) setOwnerProfile(data);
     });
+    void fetchFeatureFlags()
+      .then((flags) => {
+        if (active) setFeatureFlags(flags);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -442,7 +482,7 @@ export default function App() {
       ...ALL_QUESTIONS,
       ...NUMERIC_QUESTIONS,
       ...STRUCTURED_QUESTIONS,
-      ...customQuestions,
+      ...customQuestions.filter((q) => !q.archived),
     ];
     return merged;
   }, [customQuestions]);
@@ -602,6 +642,10 @@ export default function App() {
         setNotes(loadLocalNotes());
         setAdminStudents([]);
         setAdminConfig(DEFAULT_ADMIN_CONFIG);
+        setStudentAnnouncements([]);
+        setStudentAssignedMocks([]);
+        setStudentBatchAssignments([]);
+        setStudentMentorNotes([]);
         setSyncState('local');
         setProgress(loadLocalProgress());
         setLocalProfile(loadLocalProfileState());
@@ -647,6 +691,18 @@ export default function App() {
             registerCustomQuestionIds(qs);
             setCustomQuestions(qs);
           })
+          .catch(() => {});
+        void fetchAnnouncements(true)
+          .then(setStudentAnnouncements)
+          .catch(() => {});
+        void fetchAssignedMocks(true)
+          .then(setStudentAssignedMocks)
+          .catch(() => {});
+        void fetchBatchAssignments(true)
+          .then(setStudentBatchAssignments)
+          .catch(() => {});
+        void fetchStudentMentorNotes(nextUser.uid)
+          .then(setStudentMentorNotes)
           .catch(() => {});
         void listStudentNotes(nextUser.uid, 200)
           .then((cloudNotes) => {
@@ -1825,12 +1881,34 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex items-center justify-center p-6">
-        <div className="text-center space-y-2">
-          <div className="font-serif-editorial text-2xl font-semibold">GRIT</div>
-          <div className="text-xs font-mono text-[var(--muted)]">Loading workspace...</div>
-        </div>
-      </div>
+      <GritSplashLoader
+        mode={showSplash ? 'full' : 'instant'}
+        onDone={() => {
+          try {
+            markSplashSeen(window.sessionStorage);
+          } catch {
+            // ignore
+          }
+          setShowSplash(false);
+        }}
+      />
+    );
+  }
+
+  // Keep cinematic first-visit splash visible for its ~1.05s cycle even if auth resolves fast
+  if (showSplash && !user && !localMode) {
+    return (
+      <GritSplashLoader
+        mode="full"
+        onDone={() => {
+          try {
+            markSplashSeen(window.sessionStorage);
+          } catch {
+            // ignore
+          }
+          setShowSplash(false);
+        }}
+      />
     );
   }
 
@@ -1873,15 +1951,29 @@ export default function App() {
     return (
       <AuthScreen
         owner={ownerProfile}
+        localDemoEnabled={featureFlags.localDemoEnabled}
         onGoogleSignIn={() => void handleGoogleSignIn()}
         onContinueLocal={() => {
+          if (!featureFlags.localDemoEnabled) {
+            showToast('Local Demo is disabled by your teacher. Sign in with Google to practice.');
+            return;
+          }
           setShowPublicAbout(false);
           setLocalMode(true);
           setView('hub');
+          window.scrollTo({ top: 0 });
         }}
         onOpenAbout={() => {
           setShowPublicAbout(true);
           window.scrollTo({ top: 0 });
+        }}
+        onReplayIntro={() => {
+          try {
+            clearSplashSeen(window.sessionStorage);
+          } catch {
+            // ignore
+          }
+          setShowSplash(true);
         }}
         signingIn={signingIn}
         authError={authError}
@@ -1980,6 +2072,25 @@ export default function App() {
           onSetConfidence={handleSetConfidence}
           pendingConfidence={pendingConfidence}
           onSelectPendingConfidence={setPendingConfidence}
+          onReportErrata={
+            user
+              ? async (questionId, chapterId, reason, message) => {
+                  try {
+                    await submitErrataReport({
+                      uid: user.uid,
+                      email: studentEmail || user.email || '',
+                      questionId,
+                      chapterId,
+                      reason,
+                      message,
+                    });
+                    showToast('Issue reported to teacher errata queue.');
+                  } catch {
+                    showToast('Could not submit report right now.');
+                  }
+                }
+              : undefined
+          }
         />
         {toast && (
           <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--paper)] text-xs font-medium shadow-lg">
@@ -1992,8 +2103,8 @@ export default function App() {
 
   const navItems: [AppView, string][] = [
     ['hub', 'Dashboard'],
-    ['labs', 'Labs'],
-    ['duel', 'Duel'],
+    ...(featureFlags.labsEnabled ? ([['labs', 'Labs']] as [AppView, string][]) : []),
+    ...(featureFlags.duelEnabled ? ([['duel', 'Duel']] as [AppView, string][]) : []),
     ['insights', 'Insights'],
   ];
 
@@ -2363,8 +2474,8 @@ export default function App() {
               {(
                 [
                   ['hub', 'Dashboard', LayoutGrid],
-                  ['labs', 'Labs', FlaskConical],
-                  ['duel', 'Duel & Batch', Swords],
+                  ...(featureFlags.labsEnabled ? ([['labs', 'Labs', FlaskConical]] as const) : []),
+                  ...(featureFlags.duelEnabled ? ([['duel', 'Duel & Batch', Swords]] as const) : []),
                   ['insights', 'Insights', BarChart3],
                   ['redpen', 'Red-Pen', BookOpen],
                 ] as const
@@ -2402,6 +2513,63 @@ export default function App() {
             adminConfig={user ? adminConfig : null}
             weeklyChallenge={weeklyChallenge}
             onStartWeeklyChallenge={startWeeklyChallenge}
+            scheduledAnnouncements={
+              user
+                ? filterActiveAnnouncements(
+                    studentAnnouncements,
+                    activeDetails.batchCode || '',
+                    todayKey
+                  )
+                : []
+            }
+            maintenanceMessage={
+              featureFlags.maintenanceMode
+                ? featureFlags.maintenanceMessage || 'Scheduled maintenance in progress.'
+                : ''
+            }
+            mentorNotes={user ? studentMentorNotes : []}
+            assignedMocks={
+              user
+                ? studentAssignedMocks.filter((m) => {
+                    const b = (activeDetails.batchCode || '').trim().toUpperCase();
+                    return m.active && (m.targetBatch === 'ALL' || (b && m.targetBatch.toUpperCase() === b));
+                  })
+                : []
+            }
+            batchAssignments={
+              user
+                ? studentBatchAssignments.filter((t) => {
+                    const b = (activeDetails.batchCode || '').trim().toUpperCase();
+                    return t.active && (t.targetBatch === 'ALL' || (b && t.targetBatch.toUpperCase() === b));
+                  })
+                : []
+            }
+            onStartAssignedMock={(mock) => {
+              const picked = selectMockQuestions(
+                questionPool,
+                mock.chapterIds,
+                mock.styleFilter,
+                mock.questionCount,
+                shuffleArray
+              );
+              startSessionWithTime(
+                mock.title || 'Assigned Mock',
+                'custom_mock',
+                picked,
+                true,
+                Math.max(60, mock.timeLimitMin * 60)
+              );
+            }}
+            onMarkMentorNoteRead={
+              user
+                ? (noteId) => {
+                    setStudentMentorNotes((prev) =>
+                      prev.map((n) => (n.id === noteId ? { ...n, read: true } : n))
+                    );
+                    void markMentorNoteRead(user.uid, noteId).catch(() => {});
+                  }
+                : undefined
+            }
             onOpenMockBuilder={() => setMockBuilderOpen(true)}
             extraQuestionsCount={NUMERIC_QUESTIONS.length + customQuestions.length}
             qFilter={qFilter}
@@ -2670,6 +2838,8 @@ export default function App() {
             adminConfig={adminConfig}
             weeklyChallenge={weeklyChallenge}
             customQuestions={customQuestions}
+            ownerProfile={ownerProfile}
+            featureFlags={featureFlags}
             savingConfig={savingAdminConfig}
             savingChallenge={savingChallenge}
             savingQuestion={savingQuestion}
@@ -2678,6 +2848,8 @@ export default function App() {
             onSaveChallenge={handleSaveWeeklyChallenge}
             onSaveCustomQuestion={handleSaveCustomQuestion}
             onDeleteCustomQuestion={handleDeleteCustomQuestion}
+            onFeatureFlagsUpdated={setFeatureFlags}
+            onOwnerProfileUpdated={setOwnerProfile}
           />
         )}
       </div>
@@ -2689,13 +2861,19 @@ export default function App() {
       {/* Compact Mobile Bottom Action Bar */}
       <nav
         aria-label="Mobile quick actions"
-        className="no-print sm:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--line)] bg-[var(--paper)]/95 backdrop-blur-sm grid grid-cols-5 h-14 px-1"
+        className={`no-print sm:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--line)] bg-[var(--paper)]/95 backdrop-blur-sm h-14 px-1 grid ${
+          (featureFlags.labsEnabled ? 1 : 0) + (featureFlags.duelEnabled ? 1 : 0) === 2
+            ? 'grid-cols-5'
+            : (featureFlags.labsEnabled ? 1 : 0) + (featureFlags.duelEnabled ? 1 : 0) === 1
+              ? 'grid-cols-4'
+              : 'grid-cols-3'
+        }`}
       >
         {(
           [
             ['hub', 'Dashboard', LayoutGrid],
-            ['labs', 'Labs', FlaskConical],
-            ['duel', 'Duel', Swords],
+            ...(featureFlags.labsEnabled ? ([['labs', 'Labs', FlaskConical]] as const) : []),
+            ...(featureFlags.duelEnabled ? ([['duel', 'Duel', Swords]] as const) : []),
             ['insights', 'Insights', BarChart3],
           ] as const
         ).map(([target, label, Icon]) => {

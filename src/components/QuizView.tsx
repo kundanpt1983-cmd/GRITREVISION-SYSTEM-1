@@ -30,6 +30,7 @@ import {
 } from '../services/aiCoach';
 import type {
   ActiveSession,
+  ChapterId,
   ConfidenceLevel,
   StudentPreferences,
 } from '../types/grit';
@@ -71,6 +72,12 @@ interface QuizViewProps {
   onSetConfidence?: (level: ConfidenceLevel) => void;
   pendingConfidence?: ConfidenceLevel | null;
   onSelectPendingConfidence?: (level: ConfidenceLevel | null) => void;
+  onReportErrata?: (
+    questionId: string,
+    chapterId: ChapterId,
+    reason: 'typo' | 'wrong_answer' | 'formula' | 'diagram' | 'other',
+    message: string
+  ) => Promise<void>;
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
@@ -114,6 +121,7 @@ export function QuizView({
   onSetConfidence,
   pendingConfidence = null,
   onSelectPendingConfidence,
+  onReportErrata,
 }: QuizViewProps) {
   const [confirmExit, setConfirmExit] = useState(false);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
@@ -125,6 +133,10 @@ export function QuizView({
   const [examTool, setExamTool] = useState<'none' | 'calc' | 'scratch'>('none');
   const [scratchMap, setScratchMap] = useState<Record<string, string>>({});
   const [speakingCoach, setSpeakingCoach] = useState(false);
+  const [errataOpen, setErrataOpen] = useState(false);
+  const [errataReason, setErrataReason] = useState<'typo' | 'wrong_answer' | 'formula' | 'diagram' | 'other'>('typo');
+  const [errataMessage, setErrataMessage] = useState('');
+  const [errataBusy, setErrataBusy] = useState(false);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   // AI Doubt Coach state (reset per question)
@@ -516,6 +528,22 @@ export function QuizView({
                   >
                     <Bookmark className="w-3 h-3" fill={isBookmarked ? 'currentColor' : 'none'} />
                     <span className="hidden sm:inline">{isBookmarked ? 'Saved' : 'Note'}</span>
+                  </button>
+                )}
+                {onReportErrata && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrataReason('typo');
+                      setErrataMessage('');
+                      setErrataOpen(true);
+                    }}
+                    aria-label="Report question issue"
+                    title="Report typo or wrong answer"
+                    className="btn-tactile inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--line)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--muted)] hover:text-rose-500 hover:border-rose-500/60 cursor-pointer"
+                  >
+                    <Flag className="w-3 h-3" />
+                    <span className="hidden md:inline">Report</span>
                   </button>
                 )}
                 <button
@@ -1327,6 +1355,80 @@ export function QuizView({
                 </div>
               ))}
             </dl>
+          </div>
+        </div>
+      )}
+      {errataOpen && onReportErrata && q && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setErrataOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Report question issue"
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5 space-y-3 text-[var(--ink)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--muted)]">
+                  Errata Queue · {q.id}
+                </p>
+                <h3 className="text-sm font-bold">Report Issue to Teacher</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrataOpen(false)}
+                className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <select
+              value={errataReason}
+              onChange={(e) => setErrataReason(e.target.value as typeof errataReason)}
+              className="w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs"
+            >
+              <option value="typo">Typo / Wording</option>
+              <option value="wrong_answer">Wrong Answer Key</option>
+              <option value="formula">Formula / Notation Glitch</option>
+              <option value="diagram">Diagram Missing / Unclear</option>
+              <option value="other">Other</option>
+            </select>
+            <textarea
+              rows={3}
+              value={errataMessage}
+              onChange={(e) => setErrataMessage(e.target.value)}
+              placeholder="Briefly explain what looks incorrect (min 3 characters)…"
+              className="w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs outline-none focus:border-[var(--sigt)]"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setErrataOpen(false)}
+                className="px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={errataBusy || errataMessage.trim().length < 3}
+                onClick={async () => {
+                  setErrataBusy(true);
+                  try {
+                    await onReportErrata(q.id, q.ch, errataReason, errataMessage.trim());
+                    setErrataOpen(false);
+                  } finally {
+                    setErrataBusy(false);
+                  }
+                }}
+                className="px-4 py-1.5 rounded-lg bg-[var(--sigt)] text-[#070a0f] text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {errataBusy ? 'Sending…' : 'Submit Report'}
+              </button>
+            </div>
           </div>
         </div>
       )}

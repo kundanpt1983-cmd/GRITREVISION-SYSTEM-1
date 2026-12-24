@@ -2,57 +2,27 @@
   "entities": {
     "StudentProfile": {
       "title": "StudentProfile",
-      "description": "Student account record containing profile onboarding details, avatar, daily streak, preferences, and cached revision metrics. Owner-editable; readable by owner and verified admin (kundanpt1983@gmail.com).",
+      "description": "Student account record containing profile onboarding details, avatar, daily streak, preferences, and cached revision metrics. Owner-editable; admin may update studentProfile.batchCode; readable by owner and verified admin (kundanpt1983@gmail.com).",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "displayName": {
-          "type": "string",
-          "maxLength": 120
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "maxLength": 254
-        },
-        "photoURL": {
-          "type": "string",
-          "maxLength": 500
-        },
-        "autoBackup": {
-          "type": "boolean"
-        },
-        "profileCompleted": {
-          "type": "boolean"
-        },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "autoBackup": { "type": "boolean" },
+        "profileCompleted": { "type": "boolean" },
         "studentProfile": {
           "type": "object",
-          "description": "Extended student profile (nickname, studentClass, targetExam, attemptYear, attemptSession, examDate, coaching, dailyGoal, targetScore, bio)."
+          "description": "Extended student profile including batchCode and targetScore (4..92 across 23 chapters)."
         },
-        "streak": {
-          "type": "object",
-          "description": "Daily goal and study streak tracker (current, longest, lastActiveDate, todayCount, todayDate)."
-        },
-        "preferences": {
-          "type": "object",
-          "description": "Study UI preferences (darkMode, autoNext, hideScore, soundEnabled, examMode, qFontSize)."
-        },
+        "streak": { "type": "object" },
+        "preferences": { "type": "object" },
         "stats": {
           "type": "object",
-          "description": "Cached summary counters (masteredCount, weakCount, dueCount, totalSprints, safeMarks)."
+          "description": "Cached summary counters (masteredCount, weakCount, dueCount, totalSprints, safeMarks 0..92)."
         },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "uid",
@@ -74,34 +44,45 @@
       "description": "Global platform announcement and default study targets managed exclusively by kundanpt1983@gmail.com.",
       "type": "object",
       "properties": {
-        "announcement": {
-          "type": "string",
-          "maxLength": 280
-        },
-        "showAnnouncement": {
-          "type": "boolean"
-        },
-        "defaultExamDate": {
-          "type": "string",
-          "maxLength": 16
-        },
-        "defaultDailyGoal": {
-          "type": "integer"
-        },
-        "updatedBy": {
-          "type": "string",
-          "maxLength": 254
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "announcement": { "type": "string", "maxLength": 280 },
+        "showAnnouncement": { "type": "boolean" },
+        "defaultExamDate": { "type": "string", "maxLength": 16 },
+        "defaultDailyGoal": { "type": "integer" },
+        "updatedBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "announcement",
         "showAnnouncement",
         "defaultExamDate",
         "defaultDailyGoal",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "FeatureFlags": {
+      "title": "FeatureFlags",
+      "description": "Global live feature switches controlling Labs, Duel, Local Demo, Leaderboard, Voice Readout, and Maintenance banner.",
+      "type": "object",
+      "properties": {
+        "labsEnabled": { "type": "boolean" },
+        "duelEnabled": { "type": "boolean" },
+        "localDemoEnabled": { "type": "boolean" },
+        "leaderboardEnabled": { "type": "boolean" },
+        "voiceReadoutEnabled": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 240 },
+        "updatedBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "labsEnabled",
+        "duelEnabled",
+        "localDemoEnabled",
+        "leaderboardEnabled",
+        "voiceReadoutEnabled",
+        "maintenanceMode",
+        "maintenanceMessage",
         "updatedBy",
         "updatedAt"
       ]
@@ -141,16 +122,256 @@
         "updatedAt"
       ]
     },
-    "StudentProgress": {
-      "title": "StudentProgress",
-      "description": "Active revision progress for a student across all 450 MCQs.",
+    "AdminAnnouncement": {
+      "title": "AdminAnnouncement",
+      "description": "Scheduled global or batch-scoped announcement banner managed by admin.",
       "type": "object",
       "properties": {
-        "uid": {
+        "title": { "type": "string", "maxLength": 100 },
+        "message": { "type": "string", "maxLength": 320 },
+        "severity": { "type": "string", "enum": ["info", "urgent", "exam", "maintenance"] },
+        "targetBatch": { "type": "string", "maxLength": 24 },
+        "startAt": { "type": "string", "maxLength": 16 },
+        "endAt": { "type": "string", "maxLength": 16 },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "message",
+        "severity",
+        "targetBatch",
+        "startAt",
+        "endAt",
+        "active",
+        "createdBy",
+        "updatedAt"
+      ]
+    },
+    "BatchCatalogEntry": {
+      "title": "BatchCatalogEntry",
+      "description": "Admin-defined cohort/batch join code entry with target exam and weekly target.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "targetExam": { "type": "string", "enum": ["", "JEE Main", "JEE Advanced", "NEET"] },
+        "weeklyGoal": { "type": "integer" },
+        "mentorLabel": { "type": "string", "maxLength": 60 },
+        "active": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "targetExam", "weeklyGoal", "mentorLabel", "active", "updatedBy", "updatedAt"]
+    },
+    "AdminIntervention": {
+      "title": "AdminIntervention",
+      "description": "Admin-only private triage and follow-up record for an at-risk student. Never readable by students.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": {
           "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
+          "enum": ["needs_call", "contacted", "parent_informed", "improving", "resolved"]
         },
+        "followUpDate": { "type": "string", "maxLength": 16 },
+        "privateNote": { "type": "string", "maxLength": 600 },
+        "updatedBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "status", "followUpDate", "privateNote", "updatedBy", "updatedAt"]
+    },
+    "MentorNote": {
+      "title": "MentorNote",
+      "description": "Direct 1-to-1 or batch-broadcast mentor feedback note from admin to a student.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorEmail": { "type": "string", "maxLength": 254 },
+        "title": { "type": "string", "maxLength": 100 },
+        "body": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "enum": ["praise", "action", "reminder"] },
+        "batchBroadcastId": { "type": "string", "maxLength": 64 },
+        "readByStudent": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "authorEmail",
+        "title",
+        "body",
+        "category",
+        "batchBroadcastId",
+        "readByStudent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomSwitchboardEntry": {
+      "title": "CustomSwitchboardEntry",
+      "description": "Admin-managed custom switchboard, exception, or diagram card linked to a chapter.",
+      "type": "object",
+      "properties": {
+        "branch": { "type": "string", "enum": ["physical", "inorganic", "organic"] },
+        "chapterId": { "type": "string", "maxLength": 32 },
+        "title": { "type": "string", "maxLength": 120 },
+        "formula": { "type": "string", "maxLength": 300 },
+        "trap": { "type": "string", "maxLength": 400 },
+        "visualKind": { "type": "string", "enum": ["reaction", "trend", "curve", "exception"] },
+        "tags": { "type": "array" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "branch",
+        "chapterId",
+        "title",
+        "formula",
+        "trap",
+        "visualKind",
+        "tags",
+        "active",
+        "createdBy",
+        "updatedAt"
+      ]
+    },
+    "ErrataReport": {
+      "title": "ErrataReport",
+      "description": "Student-submitted typo, formula, diagram, or answer-key report reviewed by admin.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string", "maxLength": 40 },
+        "chapterId": { "type": "string", "maxLength": 32 },
+        "reason": { "type": "string", "enum": ["typo", "wrong_answer", "formula", "diagram", "other"] },
+        "message": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "reportedByUid": { "type": "string", "maxLength": 128 },
+        "reportedByEmail": { "type": "string", "maxLength": 254 },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "questionId",
+        "chapterId",
+        "reason",
+        "message",
+        "status",
+        "reportedByUid",
+        "reportedByEmail",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MockTemplate": {
+      "title": "MockTemplate",
+      "description": "Reusable timed mock paper blueprint stored by admin.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 100 },
+        "chapterIds": { "type": "array" },
+        "questionCount": { "type": "integer" },
+        "timeLimitMin": { "type": "integer" },
+        "styleFilter": { "type": "string", "enum": ["all", "rapid", "nta", "numeric"] },
+        "difficultyMix": { "type": "string", "enum": ["balanced", "rapid_heavy", "trap_heavy"] },
+        "notes": { "type": "string", "maxLength": 240 },
+        "updatedBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "chapterIds",
+        "questionCount",
+        "timeLimitMin",
+        "styleFilter",
+        "difficultyMix",
+        "notes",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "AssignedMock": {
+      "title": "AssignedMock",
+      "description": "Scheduled timed mock paper assigned to All or a specific student batch.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 100 },
+        "chapterIds": { "type": "array" },
+        "questionCount": { "type": "integer" },
+        "timeLimitMin": { "type": "integer" },
+        "styleFilter": { "type": "string", "enum": ["all", "rapid", "nta", "numeric"] },
+        "targetBatch": { "type": "string", "maxLength": 24 },
+        "dueDate": { "type": "string", "maxLength": 16 },
+        "note": { "type": "string", "maxLength": 240 },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "chapterIds",
+        "questionCount",
+        "timeLimitMin",
+        "styleFilter",
+        "targetBatch",
+        "dueDate",
+        "note",
+        "active",
+        "createdBy",
+        "updatedAt"
+      ]
+    },
+    "BatchAssignment": {
+      "title": "BatchAssignment",
+      "description": "Weekly homework sprint or question target assigned to All or a specific student batch.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 100 },
+        "targetBatch": { "type": "string", "maxLength": 24 },
+        "goalQuestions": { "type": "integer" },
+        "targetChapterIds": { "type": "array" },
+        "dueDate": { "type": "string", "maxLength": 16 },
+        "note": { "type": "string", "maxLength": 240 },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "targetBatch",
+        "goalQuestions",
+        "targetChapterIds",
+        "dueDate",
+        "note",
+        "active",
+        "createdBy",
+        "updatedAt"
+      ]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Append-only chronological audit trail of admin edits, imports, assignments, and toggles.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "maxLength": 64 },
+        "targetType": { "type": "string", "maxLength": 48 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 320 },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "targetType", "targetId", "summary", "actorEmail", "createdAt"]
+    },
+    "StudentProgress": {
+      "title": "StudentProgress",
+      "description": "Active revision progress for a student across all 23 chapters.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "mastered": { "type": "object" },
         "weak": { "type": "object" },
         "history": { "type": "object" },
@@ -219,7 +440,7 @@
     },
     "LeaderboardEntry": {
       "title": "LeaderboardEntry",
-      "description": "Opt-in weekly leaderboard entry containing NO PII (only nickname, avatar preset/photo, target exam, safe marks, streak, and weekly solved count).",
+      "description": "Opt-in weekly leaderboard entry containing NO PII.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -239,7 +460,43 @@
   "firestore": {
     "/admin_config/{configId}": {
       "schema": { "$ref": "#/entities/AdminConfig" },
-      "description": "Singleton global platform settings (configId='settings'), readable by verified users and writable only by kundanpt1983@gmail.com."
+      "description": "Global singleton docs: settings, weekly_challenge, owner, and feature_flags."
+    },
+    "/admin_announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/AdminAnnouncement" },
+      "description": "Scheduled global or batch-scoped announcement banners."
+    },
+    "/batch_catalog/{batchId}": {
+      "schema": { "$ref": "#/entities/BatchCatalogEntry" },
+      "description": "Admin-defined cohort/batch join codes and weekly goals."
+    },
+    "/admin_interventions/{userId}": {
+      "schema": { "$ref": "#/entities/AdminIntervention" },
+      "description": "Admin-only private triage and follow-up records for at-risk students."
+    },
+    "/custom_switchboard/{entryId}": {
+      "schema": { "$ref": "#/entities/CustomSwitchboardEntry" },
+      "description": "Admin-managed custom switchboard, exception, and diagram entries."
+    },
+    "/errata_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ErrataReport" },
+      "description": "Student-submitted typo/answer-key errata reports triaged by admin."
+    },
+    "/mock_templates/{templateId}": {
+      "schema": { "$ref": "#/entities/MockTemplate" },
+      "description": "Reusable timed mock paper blueprints authored by admin."
+    },
+    "/assigned_mocks/{mockId}": {
+      "schema": { "$ref": "#/entities/AssignedMock" },
+      "description": "Timed mock papers assigned to All or specific batches."
+    },
+    "/batch_assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/BatchAssignment" },
+      "description": "Custom homework sprints / weekly question targets per batch."
+    },
+    "/admin_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Append-only chronological audit trail of admin actions."
     },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/StudentProfile" },
@@ -260,6 +517,10 @@
     "/users/{userId}/notes/{questionId}": {
       "schema": { "$ref": "#/entities/StudentNote" },
       "description": "Private MCQ bookmarks and personal doubt notes belonging strictly to userId."
+    },
+    "/users/{userId}/mentor_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/MentorNote" },
+      "description": "Direct mentor feedback notes written by admin for student userId."
     },
     "/leaderboard/{userId}": {
       "schema": { "$ref": "#/entities/LeaderboardEntry" },

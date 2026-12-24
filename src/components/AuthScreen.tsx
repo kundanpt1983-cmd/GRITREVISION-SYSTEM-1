@@ -1,22 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
-  Atom,
-  Clock,
-  FlaskConical,
-  Layers,
-  ListOrdered,
   Mail,
   Moon,
   Play,
+  RotateCcw,
   Search,
   Sun,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import { INORGANIC_SWITCHBOARD } from '../data/inorganicSwitchboard';
 import { NUMERIC_QUESTIONS } from '../data/numericQuestions';
 import {
   ALL_QUESTIONS,
@@ -26,13 +21,18 @@ import {
   PHYSICAL_CHAPTERS,
   SVG_GRAPHS,
 } from '../data/questionBank';
-import { REAGENT_SWITCHBOARD } from '../data/reagentSwitchboard';
 import type { OwnerProfile, SubjectId } from '../types/grit';
 import { playCue } from '../utils/audioCue';
-import { ExamScorePredictorCard } from './ExamScorePredictorCard';
+import {
+  buildLandingChapterRows,
+  filterAndSortLandingChapters,
+  type LandingChapterSort,
+} from '../utils/landingPosterLogic';
+import { ArsenalPreviewPanel } from './ArsenalPreviewPanel';
+import { ChapterPolarRadar } from './ChapterPolarRadar';
 import { GritLogoMark } from './GritLogoMark';
-import { HeroDiagnosticVisual } from './HeroDiagnosticVisual';
 import { LandingMiniQuiz } from './LandingMiniQuiz';
+import { ReactionTicker } from './ReactionTicker';
 import { StudentGuideVideo } from './StudentGuideVideo';
 
 interface AuthScreenProps {
@@ -40,92 +40,171 @@ interface AuthScreenProps {
   onGoogleSignIn: () => void;
   onContinueLocal: () => void;
   onOpenAbout: () => void;
+  onReplayIntro?: () => void;
   signingIn: boolean;
   authError: string | null;
   darkMode: boolean;
   onToggleDark: () => void;
   soundEnabled?: boolean;
   onToggleSound?: () => void;
+  localDemoEnabled?: boolean;
 }
 
-const ORDERING_SAMPLES = [
-  { label: 'IE₁ (Period 2)', order: 'Li < B < Be < C < O < N < F < Ne' },
-  { label: 'Acidity (pKa)', order: 'CCl₃COOH > CHCl₂COOH > HCOOH > CH₃COOH' },
-  { label: '|ΔegH| (Halogens)', order: 'Cl > F > Br > I' },
-  { label: 'CFT Δ₀', order: 'CO > CN⁻ > en > NH₃ > H₂O > F⁻ > I⁻' },
-];
+function useCountUp(target: number, durationMs = 650): number {
+  const [val, setVal] = useState(target);
 
-const PROTOCOL_PILLARS = [
-  {
-    index: '01',
-    title: '2-Streak Weak Bank',
-    detail:
-      'Every wrong or guessed question stays quarantined until answered correctly twice consecutively. Guessing never clears a concept.',
-  },
-  {
-    index: '02',
-    title: 'Blind +4/−1 Discipline',
-    detail:
-      'Timed exam mode withholds feedback until submission, surfacing negative-mark leakage across a 4-quadrant Time × Accuracy matrix.',
-  },
-  {
-    index: '03',
-    title: 'Private Cloud Vault',
-    detail:
-      'Google sign-in isolates each student’s mastered deck, Red-Pen annotations, streak history, and automatic recovery snapshots.',
-  },
-];
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      setVal(target);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setVal(Math.round(target * eased));
+      if (t < 1) raf = window.requestAnimationFrame(tick);
+    };
+    setVal(0);
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [target, durationMs]);
+
+  return val;
+}
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M21.35 11.1H12v2.9h5.35c-.23 1.4-1.6 4.1-5.35 4.1-3.22 0-5.85-2.66-5.85-5.95s2.63-5.95 5.85-5.95c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.65 14.55 2.7 12 2.7 6.86 2.7 2.7 6.86 2.7 12s4.16 9.3 9.3 9.3c5.37 0 8.93-3.77 8.93-9.08 0-.61-.07-1.08-.15-1.52z"
+      />
+    </svg>
+  );
+}
 
 export function AuthScreen({
   owner,
   onGoogleSignIn,
   onContinueLocal,
   onOpenAbout,
+  onReplayIntro,
   signingIn,
   authError,
   darkMode,
   onToggleDark,
   soundEnabled = true,
   onToggleSound,
+  localDemoEnabled = true,
 }: AuthScreenProps) {
   const [branchFilter, setBranchFilter] = useState<'all' | SubjectId>('all');
   const [chapterQuery, setChapterQuery] = useState('');
+  const [chapterSort, setChapterSort] = useState<LandingChapterSort>('curriculum');
+  const [tickerPaused, setTickerPaused] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const [scrollPct, setScrollPct] = useState(0);
+  const rootRef = useRef<HTMLDivElement | null>(null);
 
+  const totalChapters = CHAPTERS.length;
   const totalMcqs = ALL_QUESTIONS.length;
   const totalNumeric = NUMERIC_QUESTIONS.length;
-  const totalItems = totalMcqs + totalNumeric;
   const totalSvgs = Object.keys(SVG_GRAPHS).length;
-  const totalChapters = CHAPTERS.length;
+  const totalItems = totalMcqs + totalNumeric;
 
-  const chapterCounts = useMemo(() => {
-    const map = new Map<string, { mcqs: number; svgs: number }>();
-    for (const ch of CHAPTERS) {
-      const qs = ALL_QUESTIONS.filter((q) => q.ch === ch.id);
-      const svgs = qs.filter((q) => q.svg && SVG_GRAPHS[q.svg]).length;
-      map.set(ch.id, { mcqs: qs.length, svgs });
-    }
-    return map;
+  const animCh = useCountUp(totalChapters, 550);
+  const animMcq = useCountUp(totalMcqs, 700);
+  const animSvg = useCountUp(totalSvgs, 600);
+
+  const allChapterRows = useMemo(
+    () => buildLandingChapterRows(CHAPTERS, ALL_QUESTIONS, SVG_GRAPHS),
+    []
+  );
+
+  const visibleChapters = useMemo(
+    () => filterAndSortLandingChapters(allChapterRows, branchFilter, chapterQuery, chapterSort),
+    [allChapterRows, branchFilter, chapterQuery, chapterSort]
+  );
+
+  // Scroll-progress vernier scale
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        const doc = document.documentElement;
+        const max = Math.max(1, doc.scrollHeight - window.innerHeight);
+        setScrollPct(Math.max(0, Math.min(1, window.scrollY / max)));
+        raf = 0;
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
   }, []);
 
-  const filteredChapters = useMemo(() => {
-    const q = chapterQuery.trim().toLowerCase();
-    return CHAPTERS.filter((ch) => {
-      const subj = (ch.subject ?? 'physical') as SubjectId;
-      if (branchFilter !== 'all' && subj !== branchFilter) return false;
-      if (!q) return true;
-      return (
-        ch.name.toLowerCase().includes(q) ||
-        ch.short.toLowerCase().includes(q) ||
-        ch.id.toLowerCase().includes(q)
-      );
-    });
-  }, [branchFilter, chapterQuery]);
+  // Dramatic staggered scroll reveals
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const targets = Array.from(root.querySelectorAll<HTMLElement>('.swiss-reveal'));
+    if (!('IntersectionObserver' in window)) {
+      targets.forEach((el) => el.classList.add('is-visible'));
+      return;
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            obs.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.06, rootMargin: '0px 0px -24px 0px' }
+    );
+    targets.forEach((el) => obs.observe(el));
+    return () => obs.disconnect();
+  }, []);
+
+  // Power-user keyboard shortcuts (G = Google, L = Local Demo, Space = Pause ticker)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (showGuideModal) {
+        if (e.key === 'Escape') setShowGuideModal(false);
+        return;
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.metaKey || e.ctrlKey || e.altKey) {
+        return;
+      }
+      const k = e.key.toLowerCase();
+      if (k === 'g' && !signingIn) {
+        e.preventDefault();
+        onGoogleSignIn();
+      } else if (k === 'l') {
+        e.preventDefault();
+        onContinueLocal();
+      } else if (e.key === ' ' && tag !== 'button' && tag !== 'a') {
+        e.preventDefault();
+        setTickerPaused((p) => !p);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onContinueLocal, onGoogleSignIn, showGuideModal, signingIn]);
 
   const jumpToSyllabus = (branch: SubjectId) => {
     setBranchFilter(branch);
     setChapterQuery('');
-    document.getElementById('syllabus')?.scrollIntoView({ behavior: 'smooth' });
+    document.getElementById('syllabus')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleToggleSound = () => {
@@ -136,597 +215,527 @@ export function AuthScreen({
 
   const ownerName = owner.name?.trim() || 'Kundan';
   const ownerRole = owner.role?.trim() || 'Creator & Educator · GRIT Chemistry';
+  const rawBio = owner.bio?.trim() || '';
   const ownerBio =
-    owner.bio?.trim() ||
-    'Built GRIT to turn dense JEE Chemistry mind maps into disciplined, distraction-free active recall.';
+    !rawBio || /last-minute Physical Chemistry revision/i.test(rawBio)
+      ? 'Built GRIT to make last-minute Physical, Inorganic & Organic Chemistry revision fast, structured, and distraction-free — turning dense mind-map lectures into crisp active recall.'
+      : rawBio;
+  const rawStory = owner.storyMethod?.trim() || '';
   const ownerStory =
-    owner.storyMethod?.trim() ||
-    `Each of the ${totalChapters} chapters follows a strict active-recall deck pairing rapid checks with multi-statement NTA traps, ${totalSvgs} diagrams, first-principles solutions, and a 2-streak Weak Bank.`;
+    !rawStory || /\b7 chapters\b|\b27 custom graphs\b/i.test(rawStory)
+      ? `All ${totalChapters} chapters (${PHYSICAL_CHAPTERS.length} Physical, ${INORGANIC_CHAPTERS.length} Inorganic, ${ORGANIC_CHAPTERS.length} Organic) pair rapid checks with multi-statement NTA traps, ${totalSvgs} SVG diagrams, first-principles solutions, and a 2-streak Weak Bank.`
+      : rawStory;
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col">
-      {/* ─── Editorial Top Bar ──────────────────────────────────────────────── */}
+    <div ref={rootRef} className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
+      {/* Vernier Scroll Progress Hairline */}
+      <div className="fixed top-0 left-0 right-0 h-[2px] z-50 pointer-events-none" aria-hidden="true">
+        <div
+          className="h-full bg-[var(--sigt)] origin-left"
+          style={{ transform: `scaleX(${scrollPct.toFixed(4)})` }}
+        />
+      </div>
+
+      {/* Strict 3-Zone Swiss Top Bar */}
       <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--paper)]/92 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between gap-4">
-          <a href="#top" className="inline-flex items-center gap-2.5 shrink-0">
-            <GritLogoMark size={30} />
-            <div className="leading-none">
-              <span className="font-serif-editorial text-lg font-semibold tracking-tight text-[var(--ink)]">
-                GRIT
-              </span>
-              <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-widest text-[var(--muted)] ml-2">
-                Chemistry CBT
-              </span>
-            </div>
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-8">
+          {/* Zone 1: Brand wordmark + geometric mark */}
+          <a
+            href="#top"
+            className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0"
+          >
+            <GritLogoMark size={26} />
+            <span className="font-display-swiss text-lg font-bold tracking-[-0.03em] text-[var(--ink)]">
+              GRIT
+            </span>
           </a>
 
-          <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-[var(--ink-2)]">
-            <a href="#diagnostic" className="hover:text-[var(--sigt)] transition">
-              Try Quiz
+          {/* Zone 2: 4 concise single-line nav links */}
+          <nav
+            aria-label="Landing sections"
+            className="hidden md:flex items-center gap-8 text-xs font-medium text-[var(--muted)]"
+          >
+            <a href="#diagnostic" className="hover:text-[var(--ink)] transition whitespace-nowrap shrink-0">
+              Diagnostic
             </a>
-            <a href="#arsenal" className="hover:text-[var(--sigt)] transition">
+            <a href="#arsenal" className="hover:text-[var(--ink)] transition whitespace-nowrap shrink-0">
               Arsenal
             </a>
-            <a href="#syllabus" className="hover:text-[var(--sigt)] transition">
-              Syllabus ({totalChapters})
+            <a href="#syllabus" className="hover:text-[var(--ink)] transition whitespace-nowrap shrink-0">
+              Syllabus
             </a>
-            <a href="#mentor" className="hover:text-[var(--sigt)] transition">
+            <a href="#mentor" className="hover:text-[var(--ink)] transition whitespace-nowrap shrink-0">
               Mentor
             </a>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {onToggleSound && (
-              <button
-                type="button"
-                onClick={handleToggleSound}
-                aria-label={soundEnabled ? 'Mute sound cues' : 'Enable sound cues'}
-                className="p-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)] transition cursor-pointer"
-              >
-                {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onToggleDark}
-              aria-label={darkMode ? 'Switch to warm ivory theme' : 'Switch to dark ink theme'}
-              className="p-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)] transition cursor-pointer"
-            >
-              {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={onGoogleSignIn}
-              disabled={signingIn}
-              className="px-3.5 py-2 rounded-lg bg-[var(--ink)] text-[var(--paper)] text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition cursor-pointer"
-            >
-              {signingIn ? 'Signing in…' : 'Enter Lab'}
-            </button>
-          </div>
+          {/* Zone 3: 1 primary action */}
+          <button
+            type="button"
+            onClick={onGoogleSignIn}
+            disabled={signingIn}
+            className="px-4 py-2 bg-[var(--ink)] text-[var(--paper)] text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {signingIn ? 'Connecting…' : 'Sign in'}
+          </button>
         </div>
       </header>
 
       <main id="top" className="flex-1">
-        {/* ─── SECTION 1: Hero + Interactive Diagnostic Visual ────────────── */}
-        <section className="max-w-6xl mx-auto px-5 pt-12 pb-14 lg:pt-16 lg:pb-18">
-          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            <div className="lg:col-span-6 space-y-6">
-              <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--sigt)]">
-                JEE Advanced &amp; Main · Physical · Inorganic · Organic
-              </div>
+        {/* ═══ BAND 1: SINGLE-VIEWPORT SWISS EDITORIAL POSTER HERO ═══ */}
+        <section className="relative min-h-[calc(100svh-4rem)] flex flex-col justify-between swiss-grid-bg">
+          {/* Subtle Architectural Corner Crosshairs */}
+          <span
+            aria-hidden="true"
+            className="hidden lg:block absolute top-6 left-8 font-mono text-xs text-[var(--marker)] select-none"
+          >
+            +
+          </span>
+          <span
+            aria-hidden="true"
+            className="hidden lg:block absolute top-6 right-8 font-mono text-xs text-[var(--marker)] select-none"
+          >
+            +
+          </span>
 
-              <h1 className="font-serif-editorial text-4xl sm:text-5xl lg:text-[54px] font-medium leading-[1.06] tracking-tight text-[var(--ink)]">
-                Precision recall for JEE Chemistry. Built to eliminate negative marks.
+          <div className="max-w-7xl w-full mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-8 flex-1 flex flex-col justify-center gap-8 sm:gap-10">
+            {/* Quiet unboxed kicker */}
+            <div className="flex flex-wrap items-center justify-between gap-4 text-xs font-mono text-[var(--muted)]">
+              <span>JEE Advanced &amp; Main Chemistry · Physical · Inorganic · Organic</span>
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={onToggleDark}
+                  aria-label={darkMode ? 'Switch to Daylight Swiss theme' : 'Switch to Midnight Obsidian theme'}
+                  className="inline-flex items-center gap-1.5 hover:text-[var(--ink)] transition cursor-pointer whitespace-nowrap"
+                >
+                  {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                  <span>{darkMode ? 'Daylight' : 'Obsidian'}</span>
+                </button>
+                {onToggleSound && (
+                  <button
+                    type="button"
+                    onClick={handleToggleSound}
+                    aria-label={soundEnabled ? 'Mute sound cues' : 'Enable sound cues'}
+                    className="hover:text-[var(--ink)] transition cursor-pointer"
+                  >
+                    {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Oversized Poster Headline */}
+            <div className="space-y-6 max-w-5xl">
+              <h1
+                className="font-display-swiss font-bold tracking-[-0.042em] leading-[0.95] text-[var(--ink)] text-balance"
+                style={{ fontSize: 'clamp(2.85rem, 7.2vw, 6.1rem)' }}
+              >
+                Chemistry, drilled to <span className="text-[var(--sigt)]">zero</span> guesswork.
               </h1>
 
-              <p className="text-[15px] sm:text-base leading-relaxed text-[var(--ink-2)] max-w-xl">
-                Replace passive note re-reading with timed, exam-grade active recall across{' '}
-                <strong className="text-[var(--ink)] font-semibold">
-                  {totalChapters} chapters
-                </strong>
-                . Every exception, reagent inversion, and graph trap is drilled under real{' '}
-                <span className="font-mono text-[14px] text-[var(--sigt)] font-semibold">+4/−1</span>{' '}
-                pressure.
+              <p className="text-base sm:text-lg leading-relaxed text-[var(--ink-2)] max-w-2xl">
+                Precision active recall across all {totalChapters} JEE chapters — every reagent inversion, periodic anomaly, and graph trap trained under calm +4/−1 exam pressure.
               </p>
+            </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+            {/* Single Primary Action + Secondary Text Action */}
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-5">
                 <button
                   type="button"
                   onClick={onGoogleSignIn}
                   disabled={signingIn}
-                  className="btn-tactile inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--sigt)] text-white text-sm font-semibold hover:opacity-92 disabled:opacity-60 shadow-sm cursor-pointer"
+                  className="btn-tactile min-h-[48px] px-6 py-3 bg-[var(--sigt)] text-[var(--paper)] text-sm font-semibold inline-flex items-center gap-2.5 hover:opacity-92 disabled:opacity-60 transition cursor-pointer whitespace-nowrap"
                 >
-                  {signingIn ? 'Connecting Google…' : 'Sign in with Google'}
-                  <ArrowRight className="w-4 h-4" />
+                  <GoogleMark />
+                  <span>{signingIn ? 'Signing in…' : 'Sign in with Google'}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={onContinueLocal}
-                  className="btn-tactile inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-[var(--ink)]/25 bg-[var(--surface)] text-[var(--ink)] text-sm font-semibold hover:border-[var(--ink)] cursor-pointer"
-                >
-                  Launch Local Demo
-                </button>
+
+                {localDemoEnabled && (
+                  <button
+                    type="button"
+                    onClick={onContinueLocal}
+                    className="group min-h-[48px] inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink)] hover:text-[var(--sigt)] transition cursor-pointer whitespace-nowrap"
+                  >
+                    <span className="border-b border-[var(--line)] group-hover:border-[var(--sigt)] pb-0.5">
+                      Launch Local Demo
+                    </span>
+                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+                  </button>
+                )}
               </div>
 
               {authError && (
-                <div className="rounded-lg border border-[var(--err-border)]/40 bg-[var(--err-tint)] px-3.5 py-2.5 text-xs text-[var(--err-text)]">
+                <div
+                  role="alert"
+                  className="max-w-lg border border-[var(--err-border)]/50 bg-[var(--err-tint)] px-4 py-2.5 text-xs text-[var(--err-text)]"
+                >
                   {authError}
                 </div>
               )}
 
-              <div className="pt-4 border-t border-[var(--line)] flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-mono text-[var(--muted)] tabular-nums">
-                <span>
-                  <strong className="text-[var(--ink)]">{totalChapters}</strong> chapters
-                </span>
-                <span>
-                  <strong className="text-[var(--ink)]">{totalItems.toLocaleString()}</strong> MCQs &amp; numericals
-                </span>
-                <span>
-                  <strong className="text-[var(--ink)]">{totalSvgs}</strong> SVG diagrams
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowGuideModal(true)}
-                  className="inline-flex items-center gap-1.5 text-[var(--sigt)] font-semibold hover:underline cursor-pointer"
-                >
-                  <Play className="w-3 h-3 fill-current" />
-                  Watch 60s Hinglish Guide
-                </button>
+              <div className="hidden sm:flex items-center gap-4 font-mono text-[11px] text-[var(--muted)]">
+                <span>Press G for Google</span>
+                {localDemoEnabled && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>L for Local Demo</span>
+                  </>
+                )}
+                <span aria-hidden="true">·</span>
+                <span>Space to pause ticker</span>
               </div>
             </div>
 
-            <div className="lg:col-span-6">
-              <HeroDiagnosticVisual onJumpSyllabus={jumpToSyllabus} />
+            {/* Verified Live Datum Strip */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 pt-8 border-t border-[var(--line)] font-mono tabular-nums">
+              <div>
+                <div className="font-display-swiss text-3xl sm:text-4xl font-bold tracking-tight text-[var(--ink)]">
+                  {animCh}
+                </div>
+                <div className="text-xs text-[var(--muted)] mt-1">
+                  Chapters · {PHYSICAL_CHAPTERS.length}P · {INORGANIC_CHAPTERS.length}I · {ORGANIC_CHAPTERS.length}O
+                </div>
+              </div>
+              <div>
+                <div className="font-display-swiss text-3xl sm:text-4xl font-bold tracking-tight text-[var(--ink)]">
+                  {animMcq.toLocaleString()}
+                </div>
+                <div className="text-xs text-[var(--muted)] mt-1">
+                  MCQs + {totalNumeric} numericals
+                </div>
+              </div>
+              <div>
+                <div className="font-display-swiss text-3xl sm:text-4xl font-bold tracking-tight text-[var(--sigt)]">
+                  {animSvg}
+                </div>
+                <div className="text-xs text-[var(--muted)] mt-1">
+                  Interactive SVG diagrams
+                </div>
+              </div>
+              <div>
+                <div className="font-display-swiss text-3xl sm:text-4xl font-bold tracking-tight text-[var(--ink)]">
+                  +4 / −1
+                </div>
+                <div className="text-xs text-[var(--muted)] mt-1">
+                  2-streak Weak Bank lock
+                </div>
+              </div>
             </div>
           </div>
+
+          {/* Bottom-Anchored Interactive Kinetic Reaction Ticker */}
+          <ReactionTicker
+            paused={tickerPaused}
+            onTogglePause={() => setTickerPaused((p) => !p)}
+            onJumpBranch={jumpToSyllabus}
+          />
         </section>
 
-        {/* ─── SECTION 2: Live Mini-Quiz + NTA Preview & Score Predictor ───── */}
+        {/* ═══ BAND 2: LIVE DIAGNOSTIC SPREAD (MINI-QUIZ + 23-CH RADAR) ═══ */}
         <section
           id="diagnostic"
-          className="border-y border-[var(--line)] bg-[var(--surface-2)]/55 py-14 lg:py-16"
+          className="border-t border-[var(--line)] bg-[var(--paper)] py-16 sm:py-20 scroll-mt-16"
         >
-          <div className="max-w-6xl mx-auto px-5 space-y-8">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--sigt)]">
-                  01 · Live Diagnostic &amp; Exam Simulation
-                </div>
-                <h2 className="font-serif-editorial text-3xl sm:text-4xl font-medium tracking-tight text-[var(--ink)]">
-                  Test your recall before signing in.
+          <div className="max-w-7xl mx-auto px-5 sm:px-8 space-y-10">
+            <div className="swiss-reveal flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[var(--line)] pb-6">
+              <div className="space-y-2">
+                <div className="font-mono text-xs text-[var(--muted)]">01. Diagnostic</div>
+                <h2 className="font-display-swiss text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[var(--ink)] text-balance">
+                  Prove recall before you sign in.
                 </h2>
               </div>
-              <p className="text-sm text-[var(--muted)] max-w-md">
-                Solve a real trap question from the question bank on the left, or model your 25-Q JEE Main Chemistry score and negative-mark exposure on the right.
+              <p className="text-sm text-[var(--muted)] max-w-md leading-relaxed">
+                Attempt a paced trap question on the left or inspect all {totalChapters} chapters mapped by question density on the right.
               </p>
             </div>
 
-            <div className="grid lg:grid-cols-12 gap-6 items-stretch">
-              <div className="lg:col-span-7">
+            <div className="swiss-reveal grid lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+              <div className="lg:col-span-7 flex flex-col">
                 <LandingMiniQuiz onStartFull={onContinueLocal} />
               </div>
-              <div className="lg:col-span-5">
-                <ExamScorePredictorCard />
+              <div className="lg:col-span-5 flex flex-col">
+                <ChapterPolarRadar
+                  onSelectBranch={jumpToSyllabus}
+                  onStartLocal={onContinueLocal}
+                />
               </div>
             </div>
           </div>
         </section>
 
-        {/* ─── SECTION 3: Topper Arsenal — Switchboards, Ordering Lab, 48-Hr ─ */}
-        <section id="arsenal" className="max-w-6xl mx-auto px-5 py-14 lg:py-18 space-y-8">
-          <div className="space-y-1.5 max-w-2xl">
-            <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--sigt)]">
-              02 · High-Yield Revision Arsenal
-            </div>
-            <h2 className="font-serif-editorial text-3xl sm:text-4xl font-medium tracking-tight text-[var(--ink)]">
-              Built around the exact tools rankers open in the final stretch.
-            </h2>
-          </div>
-
-          <div className="grid md:grid-cols-12 gap-5">
-            {/* Organic Reagent Switchboard */}
-            <div className="md:col-span-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 space-y-4 editorial-card">
-              <div className="flex items-start justify-between gap-3">
-                <span className="w-9 h-9 rounded-lg bg-[var(--ok-tint)] text-[var(--chem)] flex items-center justify-center shrink-0">
-                  <FlaskConical className="w-4.5 h-4.5" />
-                </span>
-                <span className="font-mono text-[11px] font-semibold text-[var(--chem)]">
-                  {REAGENT_SWITCHBOARD.length} Reagents
-                </span>
-              </div>
-              <div className="space-y-1.5">
-                <h3 className="font-serif-editorial text-2xl font-medium text-[var(--ink)]">
-                  Organic Reagent Switchboard
-                </h3>
-                <p className="text-sm leading-relaxed text-[var(--ink-2)]">
-                  Search any reagent (`NaBH₄`, `LiAlH₄`, `PCC`, `KMnO₄`, `R₂O₂`) to isolate selectivity rules, inversions, and launch targeted MCQs from the {ORGANIC_CHAPTERS.length} Organic chapters.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-1.5 pt-1 font-mono text-[11px]">
-                {['LiAlH₄ vs NaBH₄', 'Lucas Test', 'Aldol / Cannizzaro', 'Gabriel Phthalimide'].map(
-                  (chip) => (
-                    <span
-                      key={chip}
-                      className="px-2.5 py-1 rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-2)]"
-                    >
-                      {chip}
-                    </span>
-                  )
-                )}
-              </div>
-            </div>
-
-            {/* Inorganic Exception Switchboard */}
-            <div className="md:col-span-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 space-y-4 editorial-card">
-              <div className="flex items-start justify-between gap-3">
-                <span className="w-9 h-9 rounded-lg bg-[var(--rev-tint)] text-[var(--sigt)] flex items-center justify-center shrink-0">
-                  <Atom className="w-4.5 h-4.5" />
-                </span>
-                <span className="font-mono text-[11px] font-semibold text-[var(--sigt)]">
-                  {INORGANIC_SWITCHBOARD.length} Exception Cards
-                </span>
-              </div>
-              <div className="space-y-1.5">
-                <h3 className="font-serif-editorial text-2xl font-medium text-[var(--ink)]">
-                  Inorganic Exception Switchboard
-                </h3>
-                <p className="text-sm leading-relaxed text-[var(--ink-2)]">
-                  Every trend reversal across Periodic Properties, Chemical Bonding, d &amp; f Block, Coordination CFT, and p-Block — paired with the exact exam-hall distraction to avoid.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-1.5 pt-1 font-mono text-[11px]">
-                {['IE₁: Be > B, N > O', 'Cl > F Gain Enthalpy', 'KMnO₄ / K₂Cr₂O₇', 'Spectrochemical Series'].map(
-                  (chip) => (
-                    <span
-                      key={chip}
-                      className="px-2.5 py-1 rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-2)]"
-                    >
-                      {chip}
-                    </span>
-                  )
-                )}
-              </div>
-            </div>
-
-            {/* Ordering Lab */}
-            <div className="md:col-span-7 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 space-y-4 editorial-card">
-              <div className="flex items-start justify-between gap-3">
-                <span className="w-9 h-9 rounded-lg bg-[var(--surface-2)] text-[var(--ink)] flex items-center justify-center shrink-0">
-                  <ListOrdered className="w-4.5 h-4.5" />
-                </span>
-                <span className="font-mono text-[11px] font-semibold text-[var(--muted)]">
-                  Trend &amp; Ranking Drill
-                </span>
-              </div>
-              <div className="space-y-1">
-                <h3 className="font-serif-editorial text-2xl font-medium text-[var(--ink)]">
-                  Ordering Lab
-                </h3>
-                <p className="text-sm leading-relaxed text-[var(--ink-2)]">
-                  Rank ionization energies, acidic strengths, ligand field splittings, and bond angles at sight — eliminating hesitation on multi-statement comparison items.
-                </p>
-              </div>
-              <div className="grid sm:grid-cols-2 gap-2 pt-1">
-                {ORDERING_SAMPLES.map((row) => (
-                  <div
-                    key={row.label}
-                    className="rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2 space-y-0.5"
-                  >
-                    <div className="font-mono text-[10px] uppercase tracking-wide text-[var(--sigt)] font-semibold">
-                      {row.label}
-                    </div>
-                    <div className="font-mono text-[11px] text-[var(--ink)] truncate">
-                      {row.order}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Last-48-Hr Bundle */}
-            <div className="md:col-span-5 rounded-2xl border border-[var(--ink)]/20 bg-[var(--surface)] p-6 space-y-4 editorial-card flex flex-col justify-between">
-              <div className="space-y-4">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="w-9 h-9 rounded-lg bg-[var(--ink)] text-[var(--paper)] flex items-center justify-center shrink-0">
-                    <Layers className="w-4.5 h-4.5" />
-                  </span>
-                  <span className="font-mono text-[11px] font-semibold text-[var(--sigt)] uppercase">
-                    Final Stretch
-                  </span>
-                </div>
-                <div className="space-y-1.5">
-                  <h3 className="font-serif-editorial text-2xl font-medium text-[var(--ink)]">
-                    Last-48-Hr Bundle
-                  </h3>
-                  <p className="text-sm leading-relaxed text-[var(--ink-2)]">
-                    Everything condensed for the two days before exam shift:
-                  </p>
-                </div>
-                <ul className="space-y-2 text-xs text-[var(--ink-2)]">
-                  <li className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--sigt)]" />
-                    20-chapter Formula &amp; Trap Cheat Sheets
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--sigt)]" />
-                    Anki-style Red-Pen Flashcards (`Again · Hard · Easy`)
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--sigt)]" />
-                    1-click JEE Main 25-Q Timed Mock (45 min)
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--sigt)]" />
-                    Printable paper + Answer Key &amp; 60s Hinglish walkthrough
-                  </li>
-                </ul>
-              </div>
-              <button
-                type="button"
-                onClick={onContinueLocal}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-[var(--ink)] text-[var(--paper)] text-xs font-semibold hover:opacity-90 transition cursor-pointer"
-              >
-                Open Last-48-Hr Workspace
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* ─── SECTION 4: Compact 20-Chapter Syllabus Deck ─────────────────── */}
+        {/* ═══ BAND 3: ARSENAL PREVIEWS + SORTABLE 23-CHAPTER INDEX ═══ */}
         <section
-          id="syllabus"
-          className="border-t border-[var(--line)] bg-[var(--surface-2)]/45 py-14 lg:py-16"
+          id="arsenal"
+          className="border-t border-[var(--line)] bg-[var(--surface-2)]/35 py-16 sm:py-20 scroll-mt-16"
         >
-          <div className="max-w-6xl mx-auto px-5 space-y-6">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--sigt)]">
-                  03 · Complete Syllabus Index
+          <div className="max-w-7xl mx-auto px-5 sm:px-8 space-y-14">
+            {/* Live Inline Arsenal Preview */}
+            <div className="space-y-6 swiss-reveal">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div className="space-y-2">
+                  <div className="font-mono text-xs text-[var(--muted)]">02. Instruments</div>
+                  <h2 className="font-display-swiss text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[var(--ink)]">
+                    Switchboards, Ordering Lab &amp; Last-48-Hr Bundle.
+                  </h2>
                 </div>
-                <h2 className="font-serif-editorial text-3xl sm:text-4xl font-medium tracking-tight text-[var(--ink)]">
-                  All {totalChapters} chapters. Zero gaps.
-                </h2>
-                <p className="text-sm text-[var(--muted)] font-mono tabular-nums">
-                  {PHYSICAL_CHAPTERS.length} Physical · {INORGANIC_CHAPTERS.length} Inorganic ·{' '}
-                  {ORGANIC_CHAPTERS.length} Organic · {totalMcqs.toLocaleString()} MCQs + {totalNumeric}{' '}
-                  numericals
+                <p className="text-sm text-[var(--muted)] max-w-sm">
+                  Switch tabs to test each tool live before entering the full workspace.
                 </p>
               </div>
+              <ArsenalPreviewPanel onStartLocal={onContinueLocal} />
+            </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center rounded-lg border border-[var(--line)] bg-[var(--surface)] p-0.5">
-                  {(
-                    [
-                      ['all', `All (${totalChapters})`],
-                      ['physical', `Physical (${PHYSICAL_CHAPTERS.length})`],
-                      ['inorganic', `Inorganic (${INORGANIC_CHAPTERS.length})`],
-                      ['organic', `Organic (${ORGANIC_CHAPTERS.length})`],
-                    ] as const
-                  ).map(([id, label]) => (
+            {/* Sortable 23-Chapter Hairline Index */}
+            <div id="syllabus" className="space-y-6 scroll-mt-20 swiss-reveal">
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+                <div className="space-y-2">
+                  <div className="font-mono text-xs text-[var(--muted)]">03. Syllabus Index</div>
+                  <h2 className="font-display-swiss text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[var(--ink)]">
+                    All {totalChapters} chapters. Zero gaps.
+                  </h2>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  {/* Branch filter buttons */}
+                  <div
+                    role="tablist"
+                    aria-label="Filter syllabus by branch"
+                    className="inline-flex items-center border border-[var(--line)] bg-[var(--surface)] p-0.5"
+                  >
+                    {(
+                      [
+                        ['all', `All ${totalChapters}`],
+                        ['physical', `Physical ${PHYSICAL_CHAPTERS.length}`],
+                        ['inorganic', `Inorganic ${INORGANIC_CHAPTERS.length}`],
+                        ['organic', `Organic ${ORGANIC_CHAPTERS.length}`],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="tab"
+                        aria-selected={branchFilter === id}
+                        onClick={() => setBranchFilter(id)}
+                        className={`px-3 py-1.5 text-xs font-medium transition cursor-pointer whitespace-nowrap shrink-0 ${
+                          branchFilter === id
+                            ? 'bg-[var(--ink)] text-[var(--paper)]'
+                            : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Sort selector */}
+                  <select
+                    value={chapterSort}
+                    onChange={(e) => setChapterSort(e.target.value as LandingChapterSort)}
+                    aria-label="Sort chapters"
+                    className="h-9 px-3 border border-[var(--line)] bg-[var(--surface)] text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--sigt)] cursor-pointer"
+                  >
+                    <option value="curriculum">Sort: Curriculum</option>
+                    <option value="traps">Sort: Most NTA Traps</option>
+                    <option value="diagrams">Sort: Most Diagrams</option>
+                  </select>
+
+                  {/* Search */}
+                  <label className="relative flex items-center">
+                    <Search className="w-3.5 h-3.5 text-[var(--muted)] absolute left-3 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={chapterQuery}
+                      onChange={(e) => setChapterQuery(e.target.value)}
+                      placeholder="Filter chapter…"
+                      className="h-9 w-44 pl-8 pr-3 border border-[var(--line)] bg-[var(--surface)] text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[var(--sigt)]"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Clean Hairline Table */}
+              <div className="border-t border-[var(--line)] bg-[var(--surface)]">
+                <div className="hidden md:grid grid-cols-12 px-5 py-2.5 border-b border-[var(--line)] font-mono text-[11px] text-[var(--muted)]">
+                  <div className="col-span-1">No.</div>
+                  <div className="col-span-5">Chapter</div>
+                  <div className="col-span-2">Branch</div>
+                  <div className="col-span-1 text-right">MCQs</div>
+                  <div className="col-span-1 text-right">Traps</div>
+                  <div className="col-span-2 text-right">Diagrams</div>
+                </div>
+                <div className="divide-y divide-[var(--line)]">
+                  {visibleChapters.map((row) => (
                     <button
-                      key={id}
+                      key={row.ch.id}
                       type="button"
-                      onClick={() => setBranchFilter(id)}
-                      className={`px-2.5 py-1.5 rounded-md text-[11px] font-semibold transition cursor-pointer ${
-                        branchFilter === id
-                          ? 'bg-[var(--ink)] text-[var(--paper)]'
-                          : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                      }`}
+                      onClick={onContinueLocal}
+                      className="w-full px-4 sm:px-5 py-3.5 grid grid-cols-12 items-center gap-2 text-left hover:bg-[var(--surface-2)] transition cursor-pointer group"
                     >
-                      {label}
+                      <span className="col-span-2 md:col-span-1 font-mono text-xs text-[var(--muted)] tabular-nums">
+                        {String(row.index).padStart(2, '0')}
+                      </span>
+                      <span className="col-span-7 md:col-span-5 text-sm font-semibold text-[var(--ink)] group-hover:text-[var(--sigt)] transition truncate">
+                        {row.ch.name}
+                      </span>
+                      <span className="hidden md:block md:col-span-2 font-mono text-xs capitalize text-[var(--muted)]">
+                        {row.subject}
+                      </span>
+                      <span className="col-span-3 md:col-span-1 text-right font-mono text-xs text-[var(--ink)] tabular-nums">
+                        {row.mcqs}
+                      </span>
+                      <span className="hidden md:block md:col-span-1 text-right font-mono text-xs text-[var(--muted)] tabular-nums">
+                        {row.ntaTraps}
+                      </span>
+                      <span className="hidden md:flex md:col-span-2 items-center justify-end gap-2 font-mono text-xs tabular-nums">
+                        <span className={row.svgs > 0 ? 'text-[var(--sigt)] font-medium' : 'text-[var(--muted)]'}>
+                          {row.svgs > 0 ? `${row.svgs} SVG` : '—'}
+                        </span>
+                        <ArrowUpRight className="w-3.5 h-3.5 text-[var(--muted)] group-hover:text-[var(--sigt)] transition" />
+                      </span>
                     </button>
                   ))}
-                </div>
-
-                <label className="relative flex items-center">
-                  <Search className="w-3.5 h-3.5 text-[var(--muted)] absolute left-2.5 pointer-events-none" />
-                  <input
-                    type="search"
-                    value={chapterQuery}
-                    onChange={(e) => setChapterQuery(e.target.value)}
-                    placeholder="Filter chapter…"
-                    className="h-9 pl-8 pr-3 w-44 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[var(--ink)]"
-                  />
-                </label>
-              </div>
-            </div>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {filteredChapters.map((ch) => {
-                const counts = chapterCounts.get(ch.id) ?? { mcqs: 0, svgs: 0 };
-                const subj = (ch.subject ?? 'physical') as SubjectId;
-                const badgeColor =
-                  subj === 'organic'
-                    ? 'text-[var(--chem)]'
-                    : subj === 'inorganic'
-                    ? 'text-[var(--sigt)]'
-                    : 'text-[var(--ink-2)]';
-                return (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    onClick={onContinueLocal}
-                    className="text-left rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-2.5 hover:border-[var(--ink)] hover:-translate-y-0.5 transition cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
-                      <span className={`font-semibold ${badgeColor}`}>{subj}</span>
-                      <span className="inline-flex items-center gap-1 text-[var(--muted)]">
-                        <Clock className="w-2.5 h-2.5" />
-                        {ch.dur}
-                      </span>
+                  {visibleChapters.length === 0 && (
+                    <div className="py-10 text-center text-sm text-[var(--muted)]">
+                      No chapters match &ldquo;{chapterQuery}&rdquo;.
                     </div>
-                    <div className="text-sm font-semibold leading-snug text-[var(--ink)]">
-                      {ch.name}
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] font-mono text-[var(--muted)] pt-1 border-t border-[var(--line)]">
-                      <span>{counts.mcqs} MCQs</span>
-                      {counts.svgs > 0 ? (
-                        <span className="text-[var(--chem)] font-semibold">{counts.svgs} SVG</span>
-                      ) : (
-                        <span>Red-Pen</span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-            {filteredChapters.length === 0 && (
-              <div className="py-10 text-center text-sm text-[var(--muted)]">
-                No chapters match &ldquo;{chapterQuery}&rdquo;.
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* ─── SECTION 5: Full-Bleed Creator, Mentorship & Protocol Strip ─── */}
-        <section id="mentor" className="bg-[#161412] text-[#f7f3eb] py-16 lg:py-20">
-          <div className="max-w-6xl mx-auto px-5 space-y-12">
-            <div className="grid lg:grid-cols-12 gap-10 items-center">
-              <div className="lg:col-span-7 space-y-5">
-                <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#e6563c]">
-                  04 · Creator &amp; Mentorship
-                </div>
-                <h2 className="font-serif-editorial text-3xl sm:text-4xl lg:text-[42px] font-medium leading-[1.1] tracking-tight text-[#f7f3eb]">
-                  Engineered by an educator who teaches the exam, not just the textbook.
-                </h2>
-                <p className="text-sm sm:text-[15px] leading-relaxed text-[#d8d0c3] max-w-2xl">
-                  {ownerBio}
-                </p>
-                <p className="text-sm leading-relaxed text-[#b5aa9a] max-w-2xl">
-                  {ownerStory}
-                </p>
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={onOpenAbout}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#e6563c] text-white text-xs font-semibold hover:opacity-92 transition cursor-pointer"
-                  >
-                    Read Full Educator Profile
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </button>
-                  {owner.email && (
-                    <a
-                      href={`mailto:${owner.email}`}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#f7f3eb]/25 text-[#f7f3eb] text-xs font-semibold hover:border-[#f7f3eb]/60 transition"
-                    >
-                      <Mail className="w-3.5 h-3.5" />
-                      {owner.email}
-                    </a>
                   )}
                 </div>
               </div>
+            </div>
+          </div>
+        </section>
 
-              <div className="lg:col-span-5">
-                <div className="rounded-2xl border border-[#f7f3eb]/15 bg-[#1f1c19] p-6 space-y-5">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-[#e6563c]/20 border border-[#e6563c]/50 flex items-center justify-center font-serif-editorial text-xl font-semibold text-[#f7f3eb] shrink-0">
-                      {ownerName.slice(0, 2).toUpperCase()}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-serif-editorial text-xl font-medium text-[#f7f3eb]">
-                        {ownerName}
-                      </div>
-                      <div className="font-mono text-[11px] text-[#b5aa9a] truncate">
-                        {ownerRole}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#f7f3eb]/12 font-mono">
-                    <div>
-                      <div className="text-lg font-semibold text-[#f7f3eb]">{totalChapters}</div>
-                      <div className="text-[10px] uppercase text-[#9e9588]">Chapters Mapped</div>
-                    </div>
-                    <div>
-                      <div className="text-lg font-semibold text-[#e6563c]">
-                        {totalItems.toLocaleString()}
-                      </div>
-                      <div className="text-[10px] uppercase text-[#9e9588]">Active Recall Items</div>
-                    </div>
-                  </div>
-                  <div className="text-xs leading-relaxed text-[#b5aa9a] pt-2 border-t border-[#f7f3eb]/12">
-                    {owner.contactNote || 'Reach out for chapter requests, errata reports, or batch mentorship access.'}
-                  </div>
-                </div>
+        {/* ═══ BAND 4: MENTOR COLOPHON ═══ */}
+        <section
+          id="mentor"
+          className="border-t border-[var(--line)] bg-[var(--paper)] py-16 sm:py-20 scroll-mt-16"
+        >
+          <div className="max-w-7xl mx-auto px-5 sm:px-8 swiss-reveal grid lg:grid-cols-12 gap-10 items-start">
+            <div className="lg:col-span-7 space-y-4">
+              <div className="font-mono text-xs text-[var(--muted)]">04. Mentor</div>
+              <h2 className="font-display-swiss text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[var(--ink)] text-balance">
+                Built around the exam hall, not bloated slide decks.
+              </h2>
+              <p className="text-sm sm:text-base leading-relaxed text-[var(--ink-2)] max-w-2xl">
+                {ownerBio}
+              </p>
+              <p className="text-sm leading-relaxed text-[var(--muted)] max-w-2xl">
+                {ownerStory}
+              </p>
+              <div className="flex flex-wrap items-center gap-5 pt-2">
+                <button
+                  type="button"
+                  onClick={onOpenAbout}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--sigt)] hover:underline cursor-pointer"
+                >
+                  <span>Read educator profile</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowGuideModal(true)}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current text-[var(--sigt)]" />
+                  <span>Watch 60s Hinglish guide</span>
+                </button>
+                {owner.email && (
+                  <a
+                    href={`mailto:${owner.email}`}
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>{owner.email}</span>
+                  </a>
+                )}
               </div>
             </div>
 
-            {/* Methodology & Results Protocol Strip (Zero Fabricated Claims) */}
-            <div className="grid md:grid-cols-3 gap-6 pt-10 border-t border-[#f7f3eb]/15">
-              {PROTOCOL_PILLARS.map((p) => (
-                <div key={p.index} className="space-y-2">
-                  <div className="font-mono text-xs font-semibold text-[#e6563c]">{p.index}</div>
-                  <h3 className="font-serif-editorial text-xl font-medium text-[#f7f3eb]">
-                    {p.title}
-                  </h3>
-                  <p className="text-xs leading-relaxed text-[#b5aa9a]">{p.detail}</p>
+            <div className="lg:col-span-5 border-t lg:border-t-0 lg:border-l border-[var(--line)] pt-8 lg:pt-0 lg:pl-10 space-y-6">
+              <div className="space-y-1">
+                <div className="font-display-swiss text-2xl font-bold text-[var(--ink)]">
+                  {ownerName}
                 </div>
-              ))}
+                <div className="font-mono text-xs text-[var(--muted)]">{ownerRole}</div>
+              </div>
+              <p className="text-sm leading-relaxed text-[var(--ink-2)]">
+                {owner.contactNote || 'Open for chapter requests, errata reports, and batch mentorship.'}
+              </p>
+              <button
+                type="button"
+                onClick={onGoogleSignIn}
+                disabled={signingIn}
+                className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 bg-[var(--ink)] text-[var(--paper)] text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition cursor-pointer"
+              >
+                {signingIn ? 'Connecting…' : 'Start Free with Google'}
+              </button>
             </div>
           </div>
         </section>
       </main>
 
-      {/* ─── SECTION 6: Grounded Editorial Footer ─────────────────────────── */}
-      <footer className="border-t border-[var(--line)] bg-[var(--paper)]">
-        <div className="max-w-6xl mx-auto px-5 py-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2.5">
-              <GritLogoMark size={24} />
-              <span className="font-serif-editorial text-base font-semibold text-[var(--ink)]">
-                GRIT Chemistry CBT
-              </span>
-            </div>
-            <p className="font-mono text-[11px] text-[var(--muted)] tabular-nums">
-              {totalChapters} chapters · {totalItems.toLocaleString()} questions · {totalSvgs} SVG diagrams
-            </p>
+      {/* Quiet Editorial Footer */}
+      <footer className="border-t border-[var(--line)] bg-[var(--surface)]">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-[var(--muted)]">
+          <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums">
+            <span className="font-display-swiss font-bold text-[var(--ink)] text-sm">GRIT</span>
+            <span aria-hidden="true">·</span>
+            <span>{totalChapters} chapters</span>
+            <span aria-hidden="true">·</span>
+            <span>{totalItems.toLocaleString()} items</span>
+            <span aria-hidden="true">·</span>
+            <span>{totalSvgs} diagrams</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-[var(--ink-2)]">
+          <div className="flex flex-wrap items-center gap-5 font-medium">
+            {onReplayIntro && (
+              <button
+                type="button"
+                onClick={onReplayIntro}
+                className="inline-flex items-center gap-1.5 hover:text-[var(--ink)] transition cursor-pointer whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Replay intro</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setShowGuideModal(true)}
-              className="hover:text-[var(--sigt)] transition cursor-pointer"
+              onClick={onToggleDark}
+              className="hover:text-[var(--ink)] transition cursor-pointer whitespace-nowrap"
             >
-              Hinglish Guide
+              {darkMode ? 'Daylight theme' : 'Obsidian theme'}
             </button>
             <button
               type="button"
-              onClick={onOpenAbout}
-              className="hover:text-[var(--sigt)] transition cursor-pointer"
+              onClick={() => setShowGuideModal(true)}
+              className="hover:text-[var(--ink)] transition cursor-pointer whitespace-nowrap"
             >
-              Mentor Profile
+              Hinglish guide
             </button>
             <button
               type="button"
               onClick={onContinueLocal}
-              className="hover:text-[var(--sigt)] transition cursor-pointer"
+              className="hover:text-[var(--sigt)] transition cursor-pointer whitespace-nowrap"
             >
-              Local Demo
-            </button>
-            <button
-              type="button"
-              onClick={onGoogleSignIn}
-              disabled={signingIn}
-              className="px-3.5 py-2 rounded-lg bg-[var(--sigt)] text-white font-semibold hover:opacity-90 disabled:opacity-60 transition cursor-pointer"
-            >
-              Sign in with Google
+              Local demo
             </button>
           </div>
         </div>
       </footer>
 
-      {/* Hinglish Student Guide Video Modal */}
+      {/* On-demand Hinglish Guide Video Modal */}
       {showGuideModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs"
           onClick={() => setShowGuideModal(false)}
           role="dialog"
           aria-modal="true"
           aria-label="GRIT Student Guide in Hinglish"
         >
           <div
-            className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl shadow-2xl"
+            className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button

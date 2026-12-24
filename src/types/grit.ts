@@ -56,6 +56,7 @@ export interface Question {
   numericAns?: number;
   numericTolerance?: number;
   isCustom?: boolean;
+  archived?: boolean;
   ts: number;
   tsLabel: string;
   svg: string | null;
@@ -106,7 +107,7 @@ export interface StudentDetails {
   examDate: string; // YYYY-MM-DD
   coaching: string;
   dailyGoal: number; // 5..200
-  targetScore: number; // 4..88
+  targetScore: number; // 4..92
   bio: string;
   batchCode?: string;
 }
@@ -185,6 +186,7 @@ export interface CustomQuestionInput {
   numericTolerance: number | null;
   exp: string;
   redPen: string;
+  archived?: boolean;
 }
 
 export interface OwnerProfile {
@@ -377,3 +379,193 @@ export type AppView =
   | 'labs'
   | 'duel';
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'error' | 'local';
+
+// ==================== ADMIN COMMAND CENTER TYPES ====================
+
+export interface FeatureFlags {
+  labsEnabled: boolean;
+  duelEnabled: boolean;
+  localDemoEnabled: boolean;
+  leaderboardEnabled: boolean;
+  voiceReadoutEnabled: boolean;
+  maintenanceMode: boolean;
+  maintenanceMessage: string;
+  updatedBy: string;
+  updatedAtMs?: number;
+}
+
+export type AnnouncementSeverity = 'info' | 'urgent' | 'exam' | 'maintenance';
+
+export interface AdminAnnouncement {
+  id: string;
+  title: string;
+  message: string;
+  severity: AnnouncementSeverity;
+  targetBatch: string; // '' or 'ALL' for global
+  startAt: string; // YYYY-MM-DD or ''
+  endAt: string; // YYYY-MM-DD or ''
+  active: boolean;
+  createdBy: string;
+  updatedAtMs?: number;
+}
+
+export interface BatchCatalogEntry {
+  id: string;
+  code: string;
+  name: string;
+  targetExam: TargetExam;
+  weeklyGoal: number;
+  mentorLabel: string;
+  active: boolean;
+  updatedBy: string;
+  updatedAtMs?: number;
+}
+
+export type InterventionStatus =
+  | 'needs_call'
+  | 'contacted'
+  | 'parent_informed'
+  | 'improving'
+  | 'resolved';
+
+export interface AdminIntervention {
+  uid: string;
+  status: InterventionStatus;
+  followUpDate: string;
+  privateNote: string;
+  updatedBy: string;
+  updatedAtMs?: number;
+}
+
+export type MentorNoteCategory = 'praise' | 'action' | 'reminder';
+
+export interface MentorNote {
+  id: string;
+  uid: string;
+  authorEmail: string;
+  title: string;
+  body: string;
+  category: MentorNoteCategory;
+  batchBroadcastId: string;
+  readByStudent: boolean;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export type SwitchboardVisualKind = 'reaction' | 'trend' | 'curve' | 'exception';
+
+export interface CustomSwitchboardEntry {
+  id: string;
+  branch: SubjectId;
+  chapterId: ChapterId;
+  title: string;
+  formula: string;
+  trap: string;
+  visualKind: SwitchboardVisualKind;
+  tags: string[];
+  active: boolean;
+  createdBy: string;
+  updatedAtMs?: number;
+}
+
+export type ErrataReason = 'typo' | 'wrong_answer' | 'formula' | 'diagram' | 'other';
+export type ErrataStatus = 'open' | 'resolved' | 'dismissed';
+
+export interface ErrataReport {
+  id: string;
+  questionId: string;
+  chapterId: ChapterId;
+  reason: ErrataReason;
+  message: string;
+  status: ErrataStatus;
+  reportedByUid: string;
+  reportedByEmail: string;
+  adminNote: string;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export type DifficultyMix = 'balanced' | 'rapid_heavy' | 'trap_heavy';
+
+export interface MockTemplate {
+  id: string;
+  title: string;
+  chapterIds: ChapterId[];
+  questionCount: number;
+  timeLimitMin: number;
+  styleFilter: QuestionFilter | 'numeric';
+  difficultyMix: DifficultyMix;
+  notes: string;
+  updatedBy: string;
+  updatedAtMs?: number;
+}
+
+export interface AssignedMock {
+  id: string;
+  title: string;
+  chapterIds: ChapterId[];
+  questionCount: number;
+  timeLimitMin: number;
+  styleFilter: QuestionFilter | 'numeric';
+  targetBatch: string;
+  dueDate: string;
+  note: string;
+  active: boolean;
+  createdBy: string;
+  updatedAtMs?: number;
+}
+
+export interface BatchAssignment {
+  id: string;
+  title: string;
+  targetBatch: string;
+  goalQuestions: number;
+  targetChapterIds: ChapterId[];
+  dueDate: string;
+  note: string;
+  active: boolean;
+  createdBy: string;
+  updatedAtMs?: number;
+}
+
+export interface AdminAuditLog {
+  id: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  summary: string;
+  actorEmail: string;
+  createdAtMs?: number;
+}
+
+export interface AdminBackupPayload {
+  schemaVersion: number;
+  exportedAt: string;
+  exportedBy: string;
+  adminConfig: AdminConfig;
+  featureFlags: FeatureFlags;
+  ownerProfile: OwnerProfile;
+  weeklyChallenge: WeeklyChallenge;
+  announcements: AdminAnnouncement[];
+  batchCatalog: BatchCatalogEntry[];
+  mockTemplates: MockTemplate[];
+  assignedMocks: AssignedMock[];
+  batchAssignments: BatchAssignment[];
+  customQuestions: CustomQuestionInput[];
+  customSwitchboard: CustomSwitchboardEntry[];
+  errataReports: ErrataReport[];
+  rosterSummaries: Array<{
+    uid: string;
+    displayName: string;
+    email: string;
+    batchCode: string;
+    targetExam: string;
+    studentClass: string;
+    safeMarks: number;
+    masteredCount: number;
+    weakCount: number;
+    streakCurrent: number;
+    totalSprints: number;
+    lastActiveDate: string;
+  }>;
+}

@@ -29,6 +29,14 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidChapter(ch) {
+      return ch in [
+        'kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro', 'redox',
+        'periodic', 'bonding', 'dfblock', 'coordination', 'pblock', 'poc',
+        'nm', 'is', 'goc', 'hc', 'hh', 'ape', 'akc', 'am', 'bio'
+      ];
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -64,7 +72,7 @@ service cloud.firestore {
         && stats.weakCount is int && stats.weakCount >= 0 && stats.weakCount <= 1500
         && stats.dueCount is int && stats.dueCount >= 0 && stats.dueCount <= 1500
         && stats.totalSprints is int && stats.totalSprints >= 0 && stats.totalSprints <= 100000
-        && stats.safeMarks is int && stats.safeMarks >= 0 && stats.safeMarks <= 88;
+        && stats.safeMarks is int && stats.safeMarks >= 0 && stats.safeMarks <= 92;
     }
 
     function isValidStudentDetails(details) {
@@ -79,7 +87,7 @@ service cloud.firestore {
         && details.examDate is string && details.examDate.size() <= 16
         && details.coaching is string && details.coaching.size() <= 100
         && details.dailyGoal is int && details.dailyGoal >= 5 && details.dailyGoal <= 200
-        && details.targetScore is int && details.targetScore >= 4 && details.targetScore <= 88
+        && details.targetScore is int && details.targetScore >= 4 && details.targetScore <= 92
         && details.bio is string && details.bio.size() <= 240
         && (!('batchCode' in details) || (details.batchCode is string && details.batchCode.size() <= 24));
     }
@@ -99,7 +107,7 @@ service cloud.firestore {
       return data is map
         && data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'autoBackup', 'profileCompleted', 'studentProfile', 'streak', 'preferences', 'stats', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'autoBackup', 'profileCompleted', 'studentProfile', 'streak', 'preferences', 'stats', 'createdAt', 'updatedAt'])
-        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
         && data.displayName is string && data.displayName.size() <= 120
         && data.email is string && data.email.size() <= 254
         && data.photoURL is string && data.photoURL.size() <= 500
@@ -125,12 +133,27 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidFeatureFlags(data) {
+      return data is map
+        && data.keys().hasAll(['labsEnabled', 'duelEnabled', 'localDemoEnabled', 'leaderboardEnabled', 'voiceReadoutEnabled', 'maintenanceMode', 'maintenanceMessage', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['labsEnabled', 'duelEnabled', 'localDemoEnabled', 'leaderboardEnabled', 'voiceReadoutEnabled', 'maintenanceMode', 'maintenanceMessage', 'updatedBy', 'updatedAt'])
+        && data.labsEnabled is bool
+        && data.duelEnabled is bool
+        && data.localDemoEnabled is bool
+        && data.leaderboardEnabled is bool
+        && data.voiceReadoutEnabled is bool
+        && data.maintenanceMode is bool
+        && data.maintenanceMessage is string && data.maintenanceMessage.size() <= 240
+        && data.updatedBy is string && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
     function isValidWeeklyChallenge(data) {
       return data is map
         && data.keys().hasAll(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'active', 'note', 'updatedBy', 'updatedAt'])
         && data.keys().hasOnly(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'active', 'note', 'updatedBy', 'updatedAt'])
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
-        && data.chapterIds is list && data.chapterIds.size() >= 1 && data.chapterIds.size() <= 22
+        && data.chapterIds is list && data.chapterIds.size() >= 1 && data.chapterIds.size() <= 23 && data.chapterIds[0] is string
         && data.questionCount is int && data.questionCount >= 5 && data.questionCount <= 60
         && data.timeLimitMin is int && data.timeLimitMin >= 3 && data.timeLimitMin <= 180
         && data.styleFilter in ['all', 'rapid', 'nta', 'numeric']
@@ -143,19 +166,20 @@ service cloud.firestore {
     function isValidCustomQuestion(data, qId) {
       return data is map
         && data.keys().hasAll(['id', 'ch', 'box', 'style', 'qType', 'q', 'opts', 'ans', 'numericAns', 'numericTolerance', 'exp', 'redPen', 'createdBy', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'ch', 'box', 'style', 'qType', 'q', 'opts', 'ans', 'numericAns', 'numericTolerance', 'exp', 'redPen', 'createdBy', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ch', 'box', 'style', 'qType', 'q', 'opts', 'ans', 'numericAns', 'numericTolerance', 'exp', 'redPen', 'archived', 'createdBy', 'updatedAt'])
         && data.id is string && data.id == qId && data.id.size() >= 1 && data.id.size() <= 40
-        && data.ch in ['kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro', 'periodic', 'bonding', 'dfblock', 'coordination', 'pblock', 'poc', 'nm', 'is', 'goc', 'hc', 'hh', 'ape', 'akc', 'am', 'bio']
+        && isValidChapter(data.ch)
         && data.box is string && data.box.size() >= 1 && data.box.size() <= 100
         && data.style in ['rapid', 'nta']
         && data.qType in ['mcq', 'numeric']
         && data.q is string && data.q.size() >= 5 && data.q.size() <= 1000
-        && data.opts is list && data.opts.size() <= 4
+        && data.opts is list && data.opts.size() <= 4 && (data.opts.size() == 0 || data.opts[0] is string)
         && data.ans is int && data.ans >= 0 && data.ans <= 3
         && (data.numericAns == null || data.numericAns is number)
         && (data.numericTolerance == null || (data.numericTolerance is number && data.numericTolerance >= 0 && data.numericTolerance <= 100))
         && data.exp is string && data.exp.size() <= 1200
         && data.redPen is string && data.redPen.size() <= 400
+        && (!('archived' in data) || data.archived is bool)
         && data.createdBy is string && data.createdBy.size() <= 254
         && data.updatedAt is timestamp;
     }
@@ -177,6 +201,153 @@ service cloud.firestore {
         && data.contactNote is string && data.contactNote.size() <= 240
         && data.updatedBy is string && data.updatedBy.size() <= 254
         && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data is map
+        && data.keys().hasAll(['title', 'message', 'severity', 'targetBatch', 'startAt', 'endAt', 'active', 'createdBy', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'message', 'severity', 'targetBatch', 'startAt', 'endAt', 'active', 'createdBy', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 320
+        && data.severity in ['info', 'urgent', 'exam', 'maintenance']
+        && data.targetBatch is string && data.targetBatch.size() <= 24
+        && data.startAt is string && data.startAt.size() <= 16
+        && data.endAt is string && data.endAt.size() <= 16
+        && data.active is bool
+        && data.createdBy is string && data.createdBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBatchCatalogEntry(data) {
+      return data is map
+        && data.keys().hasAll(['code', 'name', 'targetExam', 'weeklyGoal', 'mentorLabel', 'active', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'name', 'targetExam', 'weeklyGoal', 'mentorLabel', 'active', 'updatedBy', 'updatedAt'])
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 24 && data.code.matches('^[A-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.targetExam in ['', 'JEE Main', 'JEE Advanced', 'NEET']
+        && data.weeklyGoal is int && data.weeklyGoal >= 10 && data.weeklyGoal <= 2000
+        && data.mentorLabel is string && data.mentorLabel.size() <= 60
+        && data.active is bool
+        && data.updatedBy is string && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminIntervention(data, userId) {
+      return data is map
+        && data.keys().hasAll(['uid', 'status', 'followUpDate', 'privateNote', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'status', 'followUpDate', 'privateNote', 'updatedBy', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.status in ['needs_call', 'contacted', 'parent_informed', 'improving', 'resolved']
+        && data.followUpDate is string && data.followUpDate.size() <= 16
+        && data.privateNote is string && data.privateNote.size() <= 600
+        && data.updatedBy is string && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMentorNote(data, userId) {
+      return data is map
+        && data.keys().hasAll(['uid', 'authorEmail', 'title', 'body', 'category', 'batchBroadcastId', 'readByStudent', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'authorEmail', 'title', 'body', 'category', 'batchBroadcastId', 'readByStudent', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.authorEmail is string && data.authorEmail.size() <= 254
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 600
+        && data.category in ['praise', 'action', 'reminder']
+        && data.batchBroadcastId is string && data.batchBroadcastId.size() <= 64
+        && data.readByStudent is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomSwitchboard(data) {
+      return data is map
+        && data.keys().hasAll(['branch', 'chapterId', 'title', 'formula', 'trap', 'visualKind', 'tags', 'active', 'createdBy', 'updatedAt'])
+        && data.keys().hasOnly(['branch', 'chapterId', 'title', 'formula', 'trap', 'visualKind', 'tags', 'active', 'createdBy', 'updatedAt'])
+        && data.branch in ['physical', 'inorganic', 'organic']
+        && isValidChapter(data.chapterId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.formula is string && data.formula.size() <= 300
+        && data.trap is string && data.trap.size() <= 400
+        && data.visualKind in ['reaction', 'trend', 'curve', 'exception']
+        && data.tags is list && data.tags.size() <= 10 && (data.tags.size() == 0 || data.tags[0] is string)
+        && data.active is bool
+        && data.createdBy is string && data.createdBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidErrataReport(data) {
+      return data is map
+        && data.keys().hasAll(['questionId', 'chapterId', 'reason', 'message', 'status', 'reportedByUid', 'reportedByEmail', 'adminNote', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['questionId', 'chapterId', 'reason', 'message', 'status', 'reportedByUid', 'reportedByEmail', 'adminNote', 'createdAt', 'updatedAt'])
+        && data.questionId is string && data.questionId.size() >= 1 && data.questionId.size() <= 40
+        && isValidChapter(data.chapterId)
+        && data.reason in ['typo', 'wrong_answer', 'formula', 'diagram', 'other']
+        && data.message is string && data.message.size() >= 3 && data.message.size() <= 500
+        && data.status in ['open', 'resolved', 'dismissed']
+        && data.reportedByUid is string && isValidId(data.reportedByUid)
+        && data.reportedByEmail is string && data.reportedByEmail.size() <= 254
+        && data.adminNote is string && data.adminNote.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMockTemplate(data) {
+      return data is map
+        && data.keys().hasAll(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'difficultyMix', 'notes', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'difficultyMix', 'notes', 'updatedBy', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.chapterIds is list && data.chapterIds.size() >= 1 && data.chapterIds.size() <= 23 && data.chapterIds[0] is string
+        && data.questionCount is int && data.questionCount >= 5 && data.questionCount <= 100
+        && data.timeLimitMin is int && data.timeLimitMin >= 3 && data.timeLimitMin <= 180
+        && data.styleFilter in ['all', 'rapid', 'nta', 'numeric']
+        && data.difficultyMix in ['balanced', 'rapid_heavy', 'trap_heavy']
+        && data.notes is string && data.notes.size() <= 240
+        && data.updatedBy is string && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAssignedMock(data) {
+      return data is map
+        && data.keys().hasAll(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'targetBatch', 'dueDate', 'note', 'active', 'createdBy', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'targetBatch', 'dueDate', 'note', 'active', 'createdBy', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.chapterIds is list && data.chapterIds.size() >= 1 && data.chapterIds.size() <= 23 && data.chapterIds[0] is string
+        && data.questionCount is int && data.questionCount >= 5 && data.questionCount <= 100
+        && data.timeLimitMin is int && data.timeLimitMin >= 3 && data.timeLimitMin <= 180
+        && data.styleFilter in ['all', 'rapid', 'nta', 'numeric']
+        && data.targetBatch is string && data.targetBatch.size() <= 24
+        && data.dueDate is string && data.dueDate.size() <= 16
+        && data.note is string && data.note.size() <= 240
+        && data.active is bool
+        && data.createdBy is string && data.createdBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBatchAssignment(data) {
+      return data is map
+        && data.keys().hasAll(['title', 'targetBatch', 'goalQuestions', 'targetChapterIds', 'dueDate', 'note', 'active', 'createdBy', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'targetBatch', 'goalQuestions', 'targetChapterIds', 'dueDate', 'note', 'active', 'createdBy', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.targetBatch is string && data.targetBatch.size() <= 24
+        && data.goalQuestions is int && data.goalQuestions >= 5 && data.goalQuestions <= 1000
+        && data.targetChapterIds is list && data.targetChapterIds.size() <= 23 && (data.targetChapterIds.size() == 0 || data.targetChapterIds[0] is string)
+        && data.dueDate is string && data.dueDate.size() <= 16
+        && data.note is string && data.note.size() <= 240
+        && data.active is bool
+        && data.createdBy is string && data.createdBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data is map
+        && data.keys().hasAll(['action', 'targetType', 'targetId', 'summary', 'actorEmail', 'createdAt'])
+        && data.keys().hasOnly(['action', 'targetType', 'targetId', 'summary', 'actorEmail', 'createdAt'])
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 64
+        && data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 48
+        && data.targetId is string && data.targetId.size() <= 128
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 320
+        && data.actorEmail is string && data.actorEmail.size() <= 254
+        && data.createdAt is timestamp;
     }
 
     function isValidProgressMaps(mastered, weak, history) {
@@ -224,7 +395,7 @@ service cloud.firestore {
         && data.reason in ['manual', 'auto_sprint', 'pre_restore', 'pre_reset', 'import']
         && data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 1500
         && data.weakCount is int && data.weakCount >= 0 && data.weakCount <= 1500
-        && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 88
+        && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 92
         && data.snapshot is map
         && data.snapshot.keys().hasAll(['mastered', 'weak', 'history'])
         && data.snapshot.keys().hasOnly(['mastered', 'weak', 'history'])
@@ -250,7 +421,7 @@ service cloud.firestore {
         && data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 40
         && data.avatar is string && data.avatar.size() <= 500
         && data.targetExam in ['', 'JEE Main', 'JEE Advanced', 'NEET']
-        && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 88
+        && data.safeMarks is int && data.safeMarks >= 0 && data.safeMarks <= 92
         && data.masteredCount is int && data.masteredCount >= 0 && data.masteredCount <= 1500
         && data.streak is int && data.streak >= 0 && data.streak <= 3650
         && data.weekKey is string && data.weekKey.size() >= 1 && data.weekKey.size() <= 16
@@ -260,19 +431,18 @@ service cloud.firestore {
 
     // ==================== COLLECTION RULES ====================
 
-    // Global platform settings, Weekly Challenge & public About Owner page managed exclusively by admin
+    // Global platform settings, Weekly Challenge, Feature Flags & public About Owner page
     match /admin_config/{configId} {
-      allow get: if (isVerified() && (configId == 'settings' || configId == 'weekly_challenge')) || configId == 'owner';
+      allow get: if (isVerified() && (configId == 'settings' || configId == 'weekly_challenge')) || configId == 'owner' || configId == 'feature_flags';
       allow list: if false;
       allow create: if isAdmin()
         && incoming().updatedBy == request.auth.token.email
         && incoming().updatedAt == request.time
         && (
           (configId == 'settings' && isValidAdminConfig(incoming()))
-          ||
-          (configId == 'owner' && isValidOwnerProfile(incoming()))
-          ||
-          (configId == 'weekly_challenge' && isValidWeeklyChallenge(incoming()))
+          || (configId == 'owner' && isValidOwnerProfile(incoming()))
+          || (configId == 'weekly_challenge' && isValidWeeklyChallenge(incoming()))
+          || (configId == 'feature_flags' && isValidFeatureFlags(incoming()))
         );
       allow update: if isAdmin()
         && incoming().updatedBy == request.auth.token.email
@@ -283,23 +453,190 @@ service cloud.firestore {
             && isValidAdminConfig(incoming())
             && incoming().diff(existing()).affectedKeys().hasOnly(['announcement', 'showAnnouncement', 'defaultExamDate', 'defaultDailyGoal', 'updatedBy', 'updatedAt'])
           )
-          ||
-          (
+          || (
             configId == 'owner'
             && isValidOwnerProfile(incoming())
             && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'photo', 'location', 'email', 'experience', 'bio', 'storyOrigin', 'storyMethod', 'storyBuild', 'contactNote', 'updatedBy', 'updatedAt'])
           )
-          ||
-          (
+          || (
             configId == 'weekly_challenge'
             && isValidWeeklyChallenge(incoming())
             && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'active', 'note', 'updatedBy', 'updatedAt'])
+          )
+          || (
+            configId == 'feature_flags'
+            && isValidFeatureFlags(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['labsEnabled', 'duelEnabled', 'localDemoEnabled', 'leaderboardEnabled', 'voiceReadoutEnabled', 'maintenanceMode', 'maintenanceMessage', 'updatedBy', 'updatedAt'])
           )
         );
       allow delete: if false;
     }
 
-    // Live Custom MCQs & Numerical Questions authored by Admin
+    // Scheduled global or batch-scoped announcements
+    match /admin_announcements/{announcementId} {
+      allow get: if (isAdmin() || (isVerified() && existing().active == true)) && isValidId(announcementId);
+      allow list: if isAdmin() || (isVerified() && resource.data.active == true);
+      allow create: if isAdmin()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().createdBy == request.auth.token.email
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'severity', 'targetBatch', 'startAt', 'endAt', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    // Admin-defined batch join-code catalog
+    match /batch_catalog/{batchId} {
+      allow get: if (isAdmin() || (isVerified() && existing().active == true)) && isValidId(batchId);
+      allow list: if isAdmin() || (isVerified() && resource.data.active == true);
+      allow create: if isAdmin()
+        && isValidId(batchId)
+        && isValidBatchCatalogEntry(incoming())
+        && incoming().updatedBy == request.auth.token.email
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(batchId)
+        && isValidBatchCatalogEntry(incoming())
+        && incoming().code == existing().code
+        && incoming().updatedBy == request.auth.token.email
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'targetExam', 'weeklyGoal', 'mentorLabel', 'active', 'updatedBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(batchId);
+    }
+
+    // Admin-only private student intervention & follow-up notes (NEVER readable by students)
+    match /admin_interventions/{userId} {
+      allow get: if isAdmin() && isValidId(userId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(userId)
+        && isValidAdminIntervention(incoming(), userId)
+        && incoming().updatedBy == request.auth.token.email
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(userId)
+        && isValidAdminIntervention(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedBy == request.auth.token.email
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'followUpDate', 'privateNote', 'updatedBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Custom Switchboard & Diagram entries managed by Admin
+    match /custom_switchboard/{entryId} {
+      allow get: if (isAdmin() || (isVerified() && existing().active == true)) && isValidId(entryId);
+      allow list: if isAdmin() || (isVerified() && resource.data.active == true);
+      allow create: if isAdmin()
+        && isValidId(entryId)
+        && isValidCustomSwitchboard(incoming())
+        && incoming().createdBy == request.auth.token.email
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(entryId)
+        && isValidCustomSwitchboard(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['branch', 'chapterId', 'title', 'formula', 'trap', 'visualKind', 'tags', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    // Student Errata & Typo Reports
+    match /errata_reports/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || (isVerified() && existing().reportedByUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && resource.data.reportedByUid == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(reportId)
+        && isValidErrataReport(incoming())
+        && incoming().reportedByUid == request.auth.uid
+        && incoming().reportedByEmail == request.auth.token.email
+        && incoming().status == 'open'
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(reportId)
+        && isValidErrataReport(incoming())
+        && incoming().reportedByUid == existing().reportedByUid
+        && incoming().reportedByEmail == existing().reportedByEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // Reusable Exam Blueprints / Mock Templates (Admin only)
+    match /mock_templates/{templateId} {
+      allow get: if isAdmin() && isValidId(templateId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(templateId)
+        && isValidMockTemplate(incoming())
+        && incoming().updatedBy == request.auth.token.email
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(templateId)
+        && isValidMockTemplate(incoming())
+        && incoming().updatedBy == request.auth.token.email
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'difficultyMix', 'notes', 'updatedBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(templateId);
+    }
+
+    // Assigned Timed Mock Papers
+    match /assigned_mocks/{mockId} {
+      allow get: if (isAdmin() || (isVerified() && existing().active == true)) && isValidId(mockId);
+      allow list: if isAdmin() || (isVerified() && resource.data.active == true);
+      allow create: if isAdmin()
+        && isValidId(mockId)
+        && isValidAssignedMock(incoming())
+        && incoming().createdBy == request.auth.token.email
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(mockId)
+        && isValidAssignedMock(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'chapterIds', 'questionCount', 'timeLimitMin', 'styleFilter', 'targetBatch', 'dueDate', 'note', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(mockId);
+    }
+
+    // Batch Homework Sprints / Weekly Targets
+    match /batch_assignments/{assignmentId} {
+      allow get: if (isAdmin() || (isVerified() && existing().active == true)) && isValidId(assignmentId);
+      allow list: if isAdmin() || (isVerified() && resource.data.active == true);
+      allow create: if isAdmin()
+        && isValidId(assignmentId)
+        && isValidBatchAssignment(incoming())
+        && incoming().createdBy == request.auth.token.email
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(assignmentId)
+        && isValidBatchAssignment(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'targetBatch', 'goalQuestions', 'targetChapterIds', 'dueDate', 'note', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(assignmentId);
+    }
+
+    // Append-only Admin Action Audit Log
+    match /admin_audit_logs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().actorEmail == request.auth.token.email
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Live Custom MCQs & Numerical Questions authored by Admin (includes redox & soft-archive)
     match /custom_questions/{questionId} {
       allow get: if isVerified() && isValidId(questionId);
       allow list: if isVerified();
@@ -312,8 +649,9 @@ service cloud.firestore {
         && isValidId(questionId)
         && isValidCustomQuestion(incoming(), questionId)
         && incoming().id == existing().id
-        && incoming().createdBy == request.auth.token.email
-        && incoming().updatedAt == request.time;
+        && incoming().createdBy == existing().createdBy
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['ch', 'box', 'style', 'qType', 'q', 'opts', 'ans', 'numericAns', 'numericTolerance', 'exp', 'redPen', 'archived', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(questionId);
     }
 
@@ -343,8 +681,8 @@ service cloud.firestore {
         && data.status in ['waiting', 'active', 'finished']
         && data.hostUid is string && isValidId(data.hostUid)
         && (data.guestUid == null || (data.guestUid is string && isValidId(data.guestUid)))
-        && data.chapterId in ['all', 'kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro', 'periodic', 'bonding', 'dfblock', 'coordination', 'pblock', 'poc', 'nm', 'is', 'goc', 'hc', 'hh', 'ape', 'akc', 'am', 'bio']
-        && data.questionIds is list && data.questionIds.size() >= 3 && data.questionIds.size() <= 15
+        && (data.chapterId == 'all' || isValidChapter(data.chapterId))
+        && data.questionIds is list && data.questionIds.size() >= 3 && data.questionIds.size() <= 15 && data.questionIds[0] is string
         && data.timePerQSec is int && data.timePerQSec >= 10 && data.timePerQSec <= 90
         && (data.startedAtMs == null || data.startedAtMs is number)
         && data.players is map && data.players.size() >= 1 && data.players.size() <= 2
@@ -385,8 +723,8 @@ service cloud.firestore {
         && data.status in ['waiting', 'active', 'finished']
         && data.hostUid is string && isValidId(data.hostUid)
         && data.hostName is string && data.hostName.size() <= 40
-        && data.chapterId in ['all', 'kinetics', 'mole', 'atom', 'thermo', 'eqm', 'solutions', 'electro', 'periodic', 'bonding', 'dfblock', 'coordination', 'pblock', 'poc', 'nm', 'is', 'goc', 'hc', 'hh', 'ape', 'akc', 'am', 'bio']
-        && data.questionIds is list && data.questionIds.size() >= 3 && data.questionIds.size() <= 20
+        && (data.chapterId == 'all' || isValidChapter(data.chapterId))
+        && data.questionIds is list && data.questionIds.size() >= 3 && data.questionIds.size() <= 20 && data.questionIds[0] is string
         && data.currentIdx is int && data.currentIdx >= 0 && data.currentIdx < 25
         && data.timePerQSec is int && data.timePerQSec >= 15 && data.timePerQSec <= 90
         && data.players is map && data.players.size() >= 1 && data.players.size() <= 50
@@ -419,31 +757,37 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(code);
     }
 
-    // Private Student Profile (owner access + admin read access)
+    // Private Student Profile (owner access + admin read + narrow admin batchCode update)
     match /users/{userId} {
       allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId);
       allow list: if isAdmin();
       allow create: if isOwner(userId)
         && isValidId(userId)
         && isValidStudentProfile(incoming(), userId)
+        && incoming().uid == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isOwner(userId)
-        && isValidId(userId)
+      allow update: if isValidId(userId)
         && isValidStudentProfile(incoming(), userId)
         && incoming().uid == existing().uid
         && incoming().email == existing().email
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action: Update preferences & display profile
-          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'autoBackup', 'profileCompleted', 'studentProfile', 'preferences', 'updatedAt'])
+          (
+            isOwner(userId)
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'autoBackup', 'profileCompleted', 'studentProfile', 'preferences', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['stats', 'streak', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'autoBackup', 'profileCompleted', 'studentProfile', 'streak', 'preferences', 'stats', 'updatedAt'])
+            )
+          )
           ||
-          // Action: Sync summary stats & daily streak counters
-          incoming().diff(existing()).affectedKeys().hasOnly(['stats', 'streak', 'updatedAt'])
-          ||
-          // Action: Sync profile migration / combined updates
-          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'autoBackup', 'profileCompleted', 'studentProfile', 'streak', 'preferences', 'stats', 'updatedAt'])
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['studentProfile', 'updatedAt'])
+            && incoming().studentProfile.diff(existing().studentProfile).affectedKeys().hasOnly(['batchCode'])
+          )
         );
       allow delete: if false;
 
@@ -517,6 +861,33 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt'])
           && hasParentUser(userId);
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(questionId) && existing().uid == request.auth.uid && hasParentUser(userId);
+      }
+
+      // Direct Mentor Feedback Notes (Admin create/delete; student read & mark-read only)
+      match /mentor_notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && ((isOwner(userId) && existing().uid == request.auth.uid) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.uid == request.auth.uid) || isAdmin();
+        allow create: if isAdmin()
+          && isValidId(userId)
+          && isValidId(noteId)
+          && isValidMentorNote(incoming(), userId)
+          && incoming().authorEmail == request.auth.token.email
+          && incoming().readByStudent == false
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId)
+          && isValidId(noteId)
+          && isValidMentorNote(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().authorEmail == existing().authorEmail
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['readByStudent', 'updatedAt']))
+            || (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'readByStudent', 'updatedAt']))
+          );
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(noteId);
       }
     }
   }

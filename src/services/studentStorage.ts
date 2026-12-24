@@ -76,7 +76,7 @@ export function registerCustomQuestionIds(questions: Question[]): void {
 }
 
 export const DEFAULT_PREFERENCES: StudentPreferences = {
-  darkMode: false,
+  darkMode: true,
   autoNext: true,
   hideScore: false,
   soundEnabled: true,
@@ -98,8 +98,8 @@ export const DEFAULT_OWNER_PROFILE: OwnerProfile = {
   photo: '',
   location: 'India',
   email: 'kundanpt1983@gmail.com',
-  experience: 'JEE & NEET Physical Chemistry Mentor',
-  bio: 'Built GRIT to make last-minute Physical Chemistry revision fast, structured, and distraction-free — turning dense mind-map lectures into crisp active recall every student can rely on.',
+  experience: 'JEE & NEET Chemistry Mentor',
+  bio: 'Built GRIT to make last-minute Physical, Inorganic & Organic Chemistry revision fast, structured, and distraction-free — turning dense mind-map lectures into crisp active recall.',
   storyOrigin:
     'During final revision weeks, most students spend hours re-reading passive notes or hunting through scattered PDFs without testing real exam recall. GRIT started with a single goal: bring every high-yield concept, formula trap, and graph into one focused workspace that grades like the real exam.',
   storyMethod:
@@ -1234,6 +1234,7 @@ export function customDocToQuestion(id: string, data: Record<string, unknown>): 
     numericAns,
     numericTolerance,
     isCustom: true,
+    archived: Boolean(data.archived),
     ts: 0,
     tsLabel: 'Live',
     svg: null,
@@ -1275,8 +1276,7 @@ export async function saveCustomQuestion(
     qType === 'numeric'
       ? []
       : input.opts.slice(0, 4).map((o) => String(o || '').trim().slice(0, 300));
-  const payload = {
-    id: safeId,
+  const editableFields = {
     ch: isChapterId(input.ch) ? input.ch : 'kinetics',
     box: String(input.box || 'Faculty Custom').trim().slice(0, 100) || 'Faculty Custom',
     style,
@@ -1291,22 +1291,28 @@ export async function saveCustomQuestion(
         : null,
     exp: String(input.exp || '').trim().slice(0, 1200),
     redPen: String(input.redPen || '').trim().slice(0, 400),
-    createdBy: adminEmail.trim().slice(0, 254),
+    archived: Boolean(input.archived),
     updatedAt: serverTimestamp(),
+  };
+
+  const fullPayload = {
+    id: safeId,
+    ...editableFields,
+    createdBy: adminEmail.trim().slice(0, 254),
   };
 
   try {
     const existing = await getDoc(docRef);
     if (existing.exists()) {
-      await updateDoc(docRef, payload);
+      await updateDoc(docRef, editableFields);
     } else {
-      await setDoc(docRef, payload);
+      await setDoc(docRef, fullPayload);
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 
-  const question = customDocToQuestion(safeId, payload);
+  const question = customDocToQuestion(safeId, fullPayload);
   registerCustomQuestionIds([question]);
   return question;
 }

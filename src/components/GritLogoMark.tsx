@@ -5,8 +5,8 @@ interface GritLogoMarkProps extends SVGProps<SVGSVGElement> {
 }
 
 /**
- * Custom geometric GRIT emblem: precision hexagonal lattice with a
- * vermilion G-cut vector bar, built for crisp rendering at any scale.
+ * Custom geometric GRIT emblem: hexagonal molecular lattice with an
+ * electric-teal G-vector bar, crisp at 20px–512px in dark and light modes.
  */
 export function GritLogoMark({ size = 28, className = '', ...rest }: GritLogoMarkProps) {
   return (
@@ -20,11 +20,11 @@ export function GritLogoMark({ size = 28, className = '', ...rest }: GritLogoMar
       className={className}
       {...rest}
     >
-      <rect width="40" height="40" rx="9" fill="var(--ink)" />
+      <rect width="40" height="40" rx="6" fill="var(--ink)" />
       <polygon
         points="20,6.5 31.7,13.25 31.7,26.75 20,33.5 8.3,26.75 8.3,13.25"
         stroke="var(--paper)"
-        strokeWidth="2.2"
+        strokeWidth="2.1"
         strokeLinejoin="round"
         opacity="0.92"
       />
@@ -37,10 +37,10 @@ export function GritLogoMark({ size = 28, className = '', ...rest }: GritLogoMar
       <path
         d="M20 20 H29.5"
         stroke="var(--sigt)"
-        strokeWidth="2.4"
+        strokeWidth="2.3"
         strokeLinecap="round"
       />
-      <circle cx="20" cy="20" r="2.2" fill="var(--paper)" />
+      <circle cx="20" cy="20" r="2.1" fill="var(--paper)" />
     </svg>
   );
 }

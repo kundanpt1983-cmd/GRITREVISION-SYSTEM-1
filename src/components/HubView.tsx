@@ -57,9 +57,13 @@ import {
 } from '../utils/organicDrills';
 import type {
   ActiveSession,
+  AdminAnnouncement,
   AdminConfig,
+  AssignedMock,
+  BatchAssignment,
   ChapterId,
   ExamMode,
+  MentorNote,
   QuestionFilter,
   SprintRecord,
   StudentDetails,
@@ -99,6 +103,13 @@ interface HubViewProps {
   streak: StudyStreak;
   adminConfig?: AdminConfig | null;
   weeklyChallenge?: WeeklyChallenge | null;
+  scheduledAnnouncements?: AdminAnnouncement[];
+  maintenanceMessage?: string;
+  mentorNotes?: MentorNote[];
+  assignedMocks?: AssignedMock[];
+  batchAssignments?: BatchAssignment[];
+  onStartAssignedMock?: (mock: AssignedMock) => void;
+  onMarkMentorNoteRead?: (noteId: string) => void;
   onStartWeeklyChallenge?: () => void;
   onOpenMockBuilder?: () => void;
   qFilter: QuestionFilter;
@@ -164,6 +175,13 @@ export function HubView({
   streak,
   adminConfig,
   weeklyChallenge = null,
+  scheduledAnnouncements = [],
+  maintenanceMessage = '',
+  mentorNotes = [],
+  assignedMocks = [],
+  batchAssignments = [],
+  onStartAssignedMock,
+  onMarkMentorNoteRead,
   onStartWeeklyChallenge,
   onOpenMockBuilder,
   qFilter,
@@ -345,6 +363,16 @@ export function HubView({
 
   return (
     <main className="max-w-6xl mx-auto px-5 py-8 space-y-8">
+      {/* Maintenance Banner */}
+      {maintenanceMessage.trim() && (
+        <div className="border border-amber-500/60 bg-amber-500/10 px-4 py-3 flex items-start gap-3">
+          <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+          <p className="text-xs sm:text-sm font-medium text-amber-800 dark:text-amber-200">
+            {maintenanceMessage}
+          </p>
+        </div>
+      )}
+
       {/* Admin Global Announcement Banner */}
       {adminConfig?.showAnnouncement && adminConfig.announcement.trim() && (
         <div className="rounded-xl border border-[var(--sigt)]/35 bg-[var(--surface)] px-4 py-3 flex items-start gap-3">
@@ -352,6 +380,100 @@ export function HubView({
           <p className="text-xs sm:text-sm leading-relaxed text-[var(--ink-2)]">
             {adminConfig.announcement}
           </p>
+        </div>
+      )}
+
+      {/* Scheduled Announcements */}
+      {scheduledAnnouncements.length > 0 && (
+        <div className="space-y-2">
+          {scheduledAnnouncements.slice(0, 2).map((ann) => (
+            <div
+              key={ann.id}
+              className={`border px-4 py-2.5 flex items-start gap-3 text-xs sm:text-sm ${
+                ann.severity === 'urgent'
+                  ? 'border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-200'
+                  : ann.severity === 'maintenance'
+                  ? 'border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)]'
+              }`}
+            >
+              <Megaphone className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <span className="font-mono text-[10px] uppercase tracking-wider mr-2 opacity-80">
+                  {ann.title}
+                </span>
+                <span>{ann.message}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Direct Mentor Notes & Assigned Batch Tasks */}
+      {(mentorNotes.some((n) => !n.readByStudent) || assignedMocks.length > 0 || batchAssignments.length > 0) && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {mentorNotes.filter((n) => !n.readByStudent).slice(0, 2).map((mn) => (
+            <div
+              key={mn.id}
+              className="border border-teal-500/45 bg-[var(--surface)] px-4 py-3 flex items-start justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-teal-600 dark:text-[#2dd4bf]">
+                  Mentor Feedback · {mn.category}
+                </p>
+                <p className="text-sm font-semibold text-[var(--ink)]">{mn.title}</p>
+                <p className="text-xs text-[var(--ink-2)] mt-0.5">{mn.body}</p>
+              </div>
+              {onMarkMentorNoteRead && (
+                <button
+                  type="button"
+                  onClick={() => onMarkMentorNoteRead(mn.id)}
+                  className="shrink-0 border border-[var(--line)] px-2 py-1 font-mono text-[10px] uppercase text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  Mark Read
+                </button>
+              )}
+            </div>
+          ))}
+
+          {assignedMocks.slice(0, 2).map((mk) => (
+            <div
+              key={mk.id}
+              className="border border-[var(--line)] bg-[var(--surface)] px-4 py-3 flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--sigt)]">
+                  Assigned Mock · Due {mk.dueDate || 'Open'}
+                </p>
+                <p className="text-sm font-semibold text-[var(--ink)] truncate">{mk.title}</p>
+                <p className="font-mono text-[11px] text-[var(--muted)]">
+                  {mk.questionCount}Q · {mk.timeLimitMin}m · {mk.chapterIds.length} ch
+                </p>
+              </div>
+              {onStartAssignedMock && (
+                <button
+                  type="button"
+                  onClick={() => onStartAssignedMock(mk)}
+                  className="shrink-0 bg-[var(--sigt)] text-[#070a0f] px-3 py-1.5 font-mono text-[11px] font-semibold uppercase cursor-pointer"
+                >
+                  Start
+                </button>
+              )}
+            </div>
+          ))}
+
+          {batchAssignments.slice(0, 2).map((hw) => (
+            <div
+              key={hw.id}
+              className="border border-[var(--line)] bg-[var(--surface)] px-4 py-3"
+            >
+              <p className="font-mono text-[10px] uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                Homework Sprint · Target {hw.goalQuestions}Q · Due {hw.dueDate || 'Open'}
+              </p>
+              <p className="text-sm font-semibold text-[var(--ink)]">{hw.title}</p>
+              {hw.note && <p className="text-xs text-[var(--ink-2)] mt-0.5">{hw.note}</p>}
+            </div>
+          ))}
         </div>
       )}
 
@@ -445,52 +567,60 @@ export function HubView({
         </div>
 
         <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-[0.82fr_1.18fr] gap-3 sm:gap-4">
-          <HolographicCard className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-2 hover:border-[var(--sigt)]/45">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium text-[var(--muted)]">Mastery</span>
-              <span className="font-mono text-xs text-[var(--muted)] tabular-nums">
-                {masterPct}%
-              </span>
+          <div className="analytics-card-enter analytics-delay-0 h-full">
+            <div className="analytics-card-lift h-full">
+              <HolographicCard className="h-full rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-2 hover:border-[var(--sigt)]/45">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-medium text-[var(--muted)]">Mastery</span>
+                  <span className="font-mono text-xs text-[var(--muted)] tabular-nums">
+                    {masterPct}%
+                  </span>
+                </div>
+                <div className="font-mono text-2xl font-semibold tabular-nums text-[var(--ink)]">
+                  {stats.masteredCount}
+                  <span className="text-sm font-normal text-[var(--muted)]"> / {totalQ}</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-[var(--track)] overflow-hidden">
+                  <div
+                    className={`h-full rounded-full bg-[var(--ok-border)] transition-all duration-500 ${
+                      masterPct > 0 ? 'anim-progress-sheen' : ''
+                    }`}
+                    style={{ width: `${masterPct}%` }}
+                  />
+                </div>
+              </HolographicCard>
             </div>
-            <div className="font-mono text-2xl font-semibold tabular-nums text-[var(--ink)]">
-              {stats.masteredCount}
-              <span className="text-sm font-normal text-[var(--muted)]"> / {totalQ}</span>
-            </div>
-            <div className="h-1.5 rounded-full bg-[var(--track)] overflow-hidden">
-              <div
-                className={`h-full rounded-full bg-[var(--ok-border)] transition-all duration-500 ${
-                  masterPct > 0 ? 'anim-progress-sheen' : ''
-                }`}
-                style={{ width: `${masterPct}%` }}
-              />
-            </div>
-          </HolographicCard>
+          </div>
 
-          <HolographicCard className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-2 hover:border-[var(--sigt)]/45">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium text-[var(--muted)]">Marks Map</span>
-              <span className="font-mono text-xs text-[var(--muted)] tabular-nums">
-                {marksPct}%
-              </span>
+          <div className="analytics-card-enter analytics-delay-1 h-full">
+            <div className="analytics-card-lift h-full">
+              <HolographicCard className="h-full rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-2 hover:border-[var(--sigt)]/45">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-medium text-[var(--muted)]">Marks Map</span>
+                  <span className="font-mono text-xs text-[var(--muted)] tabular-nums">
+                    {marksPct}%
+                  </span>
+                </div>
+                <div className="font-mono text-2xl font-semibold tabular-nums text-[var(--ink)]">
+                  {stats.safeMarks}
+                  <span className="text-sm font-normal text-[var(--muted)]"> / {MAX_SAFE_MARKS}</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-[var(--track)] overflow-hidden">
+                  <div
+                    className={`h-full rounded-full bg-[var(--sigt)] transition-all duration-500 ${
+                      marksPct > 0 ? 'anim-progress-sheen' : ''
+                    }`}
+                    style={{ width: `${marksPct}%` }}
+                  />
+                </div>
+                <div className="font-mono text-[10px] text-[var(--muted)] tabular-nums flex flex-wrap gap-x-2 gap-y-0.5">
+                  <span className="whitespace-nowrap">Phy {physicalMarks}/{PHYSICAL_CHAPTERS.length * 4}</span>
+                  <span className="whitespace-nowrap">Inorg {inorganicMarks}/{INORGANIC_CHAPTERS.length * 4}</span>
+                  <span className="whitespace-nowrap">Org {organicMarks}/{ORGANIC_CHAPTERS.length * 4}</span>
+                </div>
+              </HolographicCard>
             </div>
-            <div className="font-mono text-2xl font-semibold tabular-nums text-[var(--ink)]">
-              {stats.safeMarks}
-              <span className="text-sm font-normal text-[var(--muted)]"> / {MAX_SAFE_MARKS}</span>
-            </div>
-            <div className="h-1.5 rounded-full bg-[var(--track)] overflow-hidden">
-              <div
-                className={`h-full rounded-full bg-[var(--sigt)] transition-all duration-500 ${
-                  marksPct > 0 ? 'anim-progress-sheen' : ''
-                }`}
-                style={{ width: `${marksPct}%` }}
-              />
-            </div>
-            <div className="font-mono text-[10px] text-[var(--muted)] tabular-nums flex flex-wrap gap-x-2 gap-y-0.5">
-              <span className="whitespace-nowrap">Phy {physicalMarks}/{PHYSICAL_CHAPTERS.length * 4}</span>
-              <span className="whitespace-nowrap">Inorg {inorganicMarks}/{INORGANIC_CHAPTERS.length * 4}</span>
-              <span className="whitespace-nowrap">Org {organicMarks}/{ORGANIC_CHAPTERS.length * 4}</span>
-            </div>
-          </HolographicCard>
+          </div>
         </div>
       </section>
 
@@ -542,104 +672,116 @@ export function HubView({
 
       {/* Personalized Daily Streak, Countdown & Target Score Strip */}
       <section className="grid gap-3 md:grid-cols-3">
-        <HolographicCard className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-2 hover:border-[var(--sigt)]/45">
-          <div className="flex items-center justify-between text-xs">
-            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--muted)]">
-              <Flame
-                className={`w-3.5 h-3.5 text-[var(--sigt)] ${
-                  effStreak.current > 0 || effStreak.todayCount > 0 ? 'anim-flame-pulse' : ''
-                }`}
-              />
-              Daily Target &amp; Streak
-            </span>
-            <div className="flex items-center gap-1.5">
-              <span className="font-mono font-semibold tabular-nums text-[var(--ink)]">
-                {effStreak.current}d streak
-              </span>
-              {onShareStreak && (
-                <button
-                  type="button"
-                  onClick={onShareStreak}
-                  aria-label="Share streak PNG card"
-                  title="Share streak card (PNG)"
-                  className="p-1 rounded-md text-[var(--muted)] hover:text-[var(--sigt)] hover:bg-[var(--selected)] transition cursor-pointer"
-                >
-                  <Share2 className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+        <div className="analytics-card-enter analytics-delay-2 h-full">
+          <div className="analytics-card-lift h-full">
+            <HolographicCard className="h-full rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-2 hover:border-[var(--sigt)]/45">
+              <div className="flex items-center justify-between text-xs">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[var(--muted)]">
+                  <Flame
+                    className={`w-3.5 h-3.5 text-[var(--sigt)] ${
+                      effStreak.current > 0 || effStreak.todayCount > 0 ? 'anim-flame-pulse' : ''
+                    }`}
+                  />
+                  Daily Target &amp; Streak
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-mono font-semibold tabular-nums text-[var(--ink)]">
+                    {effStreak.current}d streak
+                  </span>
+                  {onShareStreak && (
+                    <button
+                      type="button"
+                      onClick={onShareStreak}
+                      aria-label="Share streak PNG card"
+                      title="Share streak card (PNG)"
+                      className="p-1 rounded-md text-[var(--muted)] hover:text-[var(--sigt)] hover:bg-[var(--selected)] transition cursor-pointer"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-baseline justify-between">
+                <span className="font-mono text-lg font-semibold tabular-nums text-[var(--ink)]">
+                  {effStreak.todayCount} / {studentDetails.dailyGoal} Qs
+                </span>
+                <span className="font-mono text-[11px] text-[var(--muted)] tabular-nums">
+                  Best {effStreak.longest}d
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-[var(--track)] overflow-hidden">
+                <div
+                  className={`h-full rounded-full bg-[var(--sigt)] transition-all duration-500 ${
+                    dailyPct > 0 ? 'anim-progress-sheen' : ''
+                  }`}
+                  style={{ width: `${dailyPct}%` }}
+                />
+              </div>
+            </HolographicCard>
           </div>
-          <div className="flex items-baseline justify-between">
-            <span className="font-mono text-lg font-semibold tabular-nums text-[var(--ink)]">
-              {effStreak.todayCount} / {studentDetails.dailyGoal} Qs
-            </span>
-            <span className="font-mono text-[11px] text-[var(--muted)] tabular-nums">
-              Best {effStreak.longest}d
-            </span>
-          </div>
-          <div className="h-1.5 rounded-full bg-[var(--track)] overflow-hidden">
-            <div
-              className={`h-full rounded-full bg-[var(--sigt)] transition-all duration-500 ${
-                dailyPct > 0 ? 'anim-progress-sheen' : ''
-              }`}
-              style={{ width: `${dailyPct}%` }}
-            />
-          </div>
-        </HolographicCard>
+        </div>
 
-        <HolographicCard
-          as="button"
-          onClick={onOpenProfile}
-          className="text-left rounded-xl border border-[var(--chem)]/40 bg-[var(--surface)] p-4 hover:border-[var(--chem)] cursor-pointer space-y-1.5"
-        >
-          <div className="flex items-center justify-between text-xs text-[var(--muted)]">
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <CalendarClock className="w-3.5 h-3.5 text-[var(--chem)]" />
-              {studentDetails.targetExam || 'Target Exam'} Countdown
-            </span>
-            <span className="font-mono tabular-nums">{studentDetails.attemptYear || '—'}</span>
+        <div className="analytics-card-enter analytics-delay-3 h-full">
+          <div className="analytics-card-lift h-full">
+            <HolographicCard
+              as="button"
+              onClick={onOpenProfile}
+              className="w-full h-full text-left rounded-xl border border-[var(--chem)]/40 bg-[var(--surface)] p-4 hover:border-[var(--chem)] cursor-pointer space-y-1.5"
+            >
+              <div className="flex items-center justify-between text-xs text-[var(--muted)]">
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <CalendarClock className="w-3.5 h-3.5 text-[var(--chem)]" />
+                  {studentDetails.targetExam || 'Target Exam'} Countdown
+                </span>
+                <span className="font-mono tabular-nums">{studentDetails.attemptYear || '—'}</span>
+              </div>
+              <div className="font-mono text-lg font-semibold tabular-nums text-[var(--ink)]">
+                {countdown === null
+                  ? 'Set exam date'
+                  : countdown > 0
+                  ? `${countdown} days left`
+                  : countdown === 0
+                  ? 'Exam day!'
+                  : `${Math.abs(countdown)}d past`}
+              </div>
+              <div className="text-[11px] text-[var(--muted)] truncate">
+                {studentDetails.examDate
+                  ? `${studentDetails.attemptSession || 'Target'} · ${studentDetails.examDate}`
+                  : 'Click to set your exam date in Profile'}
+              </div>
+            </HolographicCard>
           </div>
-          <div className="font-mono text-lg font-semibold tabular-nums text-[var(--ink)]">
-            {countdown === null
-              ? 'Set exam date'
-              : countdown > 0
-              ? `${countdown} days left`
-              : countdown === 0
-              ? 'Exam day!'
-              : `${Math.abs(countdown)}d past`}
-          </div>
-          <div className="text-[11px] text-[var(--muted)] truncate">
-            {studentDetails.examDate
-              ? `${studentDetails.attemptSession || 'Target'} · ${studentDetails.examDate}`
-              : 'Click to set your exam date in Profile'}
-          </div>
-        </HolographicCard>
+        </div>
 
-        <HolographicCard className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-2 hover:border-[var(--ok-border)]/45">
-          <div className="flex items-center justify-between text-xs">
-            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--muted)]">
-              <Target className="w-3.5 h-3.5 text-[var(--ok-border)]" />
-              Personal Target Score
-            </span>
-            <span className="font-mono text-[var(--muted)] tabular-nums">{targetPct}%</span>
+        <div className="analytics-card-enter analytics-delay-4 h-full">
+          <div className="analytics-card-lift h-full">
+            <HolographicCard className="h-full rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-2 hover:border-[var(--ok-border)]/45">
+              <div className="flex items-center justify-between text-xs">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[var(--muted)]">
+                  <Target className="w-3.5 h-3.5 text-[var(--ok-border)]" />
+                  Personal Target Score
+                </span>
+                <span className="font-mono text-[var(--muted)] tabular-nums">{targetPct}%</span>
+              </div>
+              <div className="flex items-baseline justify-between">
+                <span className="font-mono text-lg font-semibold tabular-nums text-[var(--ink)]">
+                  {stats.safeMarks} / {studentDetails.targetScore} marks
+                </span>
+                <span className="text-[11px] text-[var(--muted)]">
+                  {studentDetails.studentClass || 'Set class'}
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-[var(--track)] overflow-hidden">
+                <div
+                  className={`h-full rounded-full bg-[var(--ok-border)] transition-all duration-500 ${
+                    targetPct > 0 ? 'anim-progress-sheen' : ''
+                  }`}
+                  style={{ width: `${targetPct}%` }}
+                />
+              </div>
+            </HolographicCard>
           </div>
-          <div className="flex items-baseline justify-between">
-            <span className="font-mono text-lg font-semibold tabular-nums text-[var(--ink)]">
-              {stats.safeMarks} / {studentDetails.targetScore} marks
-            </span>
-            <span className="text-[11px] text-[var(--muted)]">
-              {studentDetails.studentClass || 'Set class'}
-            </span>
-          </div>
-          <div className="h-1.5 rounded-full bg-[var(--track)] overflow-hidden">
-            <div
-              className={`h-full rounded-full bg-[var(--ok-border)] transition-all duration-500 ${
-                targetPct > 0 ? 'anim-progress-sheen' : ''
-              }`}
-              style={{ width: `${targetPct}%` }}
-            />
-          </div>
-        </HolographicCard>
+        </div>
       </section>
 
       {/* Customizable Quick-Pin Favorites Workspace Grid */}
